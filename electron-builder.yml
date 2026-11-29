@@ -135,6 +135,7 @@ linux:
   # 单文件时只会传一个 --direct-open-file=<绝对路径>，多文件时才多一个被主进程忽略的多余参数。
   executableArgs:
     - '--direct-open-file=%f'
+    - '--ozone-platform=x11'
   # ── Linux 桌面集成（2/3）：复用系统已有的 MIME 类型 ────────────────────
   # 只把这些类型写进 .desktop 的 MimeType=，不注册新 glob，
   # 避免和 shared-mime-info 里已有的 *.md / *.txt 规则撞车。
