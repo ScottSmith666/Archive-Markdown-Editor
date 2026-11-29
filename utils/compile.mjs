@@ -13,7 +13,7 @@ let allShell;
 
 if (!cpConfig.wantCompileToHarmonyOS) {
     // 先获取7zip编译目录
-    let sevenZDir = path.join(__dirname, "..", "libs", "third_party", "7z2600-src", "CPP", "7zip", "Bundles");
+    let sevenZDir = path.join(__dirname, "..", "libs", "third_party", "7z2602-src", "CPP", "7zip", "Bundles");
     let mdzUtilsDir = path.join(__dirname, "..", "libs", "napi_cpp", "mdz_utils");
     let mdzUtilsLibDir = path.join(__dirname, "..", "libs", "napi_cpp", "mdz_utils", "lib", process.platform, process.arch);
     let bit7zDir = path.join(__dirname, "..", "libs", "third_party", "bit7z");
@@ -58,7 +58,7 @@ if (!cpConfig.wantCompileToHarmonyOS) {
     // 开启编译
     let configureBit7z = `cmake ../` +
         ` -DCMAKE_BUILD_TYPE=Release -DBIT7Z_USE_NATIVE_STRING=ON -DBIT7Z_AUTO_FORMAT=ON` +
-        ` -DBIT7Z_7ZIP_VERSION="26.00" -DBIT7Z_CUSTOM_7ZIP_PATH=${path.join(__dirname, "..", "libs", "third_party", "7z2600-src")} ` +
+        ` -DBIT7Z_7ZIP_VERSION="26.02" -DBIT7Z_CUSTOM_7ZIP_PATH=${path.join(__dirname, "..", "libs", "third_party", "7z2602-src")} ` +
         `${process.platform === 'linux' ? '-DCMAKE_CXX_FLAGS="-fPIC" -DCMAKE_C_FLAGS="-fPIC" -DCMAKE_POSITION_INDEPENDENT_CODE=ON' : ''}`;
     let buildBit7z = `cmake --build . -j --config Release`;
     // 编译完成后复制编译完成的库进入mdz_utils的lib目录中
@@ -117,7 +117,7 @@ if (!cpConfig.wantCompileToHarmonyOS) {
     await fs.promises.rm(`${pathOfAmeHarmonyOS}/app/ame/web_engine/src/main/resources/resfile/resources/app/package.json`, {recursive: true, force: true});
 
     // 拷贝新版本前端和文档
-    allShell = `'cd ${path.join(__dirname, "..")} && npm run build && `
+    allShell = `cd ${path.join(__dirname, "..")} && npm run build && `
         + `cp -r ./out ${pathOfAmeHarmonyOS}/app/ame/web_engine/src/main/resources/resfile/resources/app/out && `
         + `cp -r ./document ${pathOfAmeHarmonyOS}/app/ame/web_engine/src/main/resources/resfile/resources/app/document && `
         + `cp ./package.json ${pathOfAmeHarmonyOS}/app/ame/web_engine/src/main/resources/resfile/resources/app/package.json`;
