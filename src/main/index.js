@@ -84,14 +84,16 @@ if (!gotTheLock) {  // 当前打开多个实例
 
     app.whenReady().then(() => {
         const unpackedRoot = path.join(process.resourcesPath, 'app.asar.unpacked');
-        let pngPath = process.platform === "openharmony"
-            ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon.png`)
+        // 托盘只有 ~22px，用小尺寸专用档 icon-tray.png（字形加粗、拉链收成一条带），
+        // 大档 icon.png 在托盘尺寸下细笔画会被灰链切断而糊掉
+        let trayIconPath = process.platform === "openharmony"
+            ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon-tray.png`)
             : (
                 !app.isPackaged
-                    ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon.png`)
-                    : path.join(unpackedRoot, `resources`, `icon.png`)
+                    ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon-tray.png`)
+                    : path.join(unpackedRoot, `resources`, `icon-tray.png`)
             );
-        tray = new Tray(pngPath);
+        tray = new Tray(trayIconPath);
         tray.setContextMenu(trayMenu());
         // 创建一个Sqlite连接
         let settings_dir_path = process.platform === 'openharmony'
