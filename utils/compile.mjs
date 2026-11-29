@@ -33,7 +33,7 @@ if (!cpConfig.wantCompileToHarmonyOS) {
             build7Zip = 'make -j -f ../../cmpl_mac_arm64.mak';
         }
     } else if (process.platform === "linux") {
-        build7Zip = 'make -j -f ../../cmpl_gcc.mak';
+        build7Zip = 'make -j -f ../../cmpl_gcc.mak LOCAL_FLAGS=-DZ7_NO_LARGE_PAGES';
     }
     let echoBuild7ZipFinish = `echo "Build 7-Zip library finished."`;
     let echoCopy7ZipToMdzUtilsLibDir;
