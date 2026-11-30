@@ -1,4 +1,4 @@
 {
-    "wantCompileToHarmonyOS": true,
+    "wantCompileToHarmonyOS": false,
     "repoRootPathOfAmeHarmonyOS": "C:\\Users\\scottsmith\\project\\Archive-Markdown-Editor-For-HarmonyOS"
 }
