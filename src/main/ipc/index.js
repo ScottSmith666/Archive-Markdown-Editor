@@ -13,7 +13,8 @@ import {
     fileNameIsContainsIllegalChar,
     stox,
     getNow,
-    copyOnHarmony
+    copyOnHarmony,
+    copyFolderOnHarmony
 } from "./modules/common";
 import {appVersionIpc} from "./modules/appVersionIpc";
 import {exportIpc} from "./modules/exportIpc";
@@ -223,7 +224,11 @@ const extractMdzContent = async (filePath, dirPath, pureFileName, password) => {
     try {
         if (await pathExists(workDir)) {
             // 工作目录已存在（可能含有尚未压缩进包的新导入媒体）：合并覆盖，不丢弃多余文件
-            await fs.promises.cp(contentRoot, workDir, {recursive: true});
+            if (process.platform === 'openharmony') {
+                await copyFolderOnHarmony(contentRoot, workDir);
+            } else {
+                await fs.promises.cp(contentRoot, workDir, {recursive: true});
+            }
         } else {
             await fs.promises.rename(contentRoot, workDir);
         }

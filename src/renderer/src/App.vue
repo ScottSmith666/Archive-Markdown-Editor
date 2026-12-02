@@ -1,5 +1,5 @@
 <script setup>
-import {onMounted, ref} from "vue";
+import {nextTick, onMounted, ref} from "vue";
 import TabMan from "./components/main/TabMan.vue";
 import MenuBar from "./components/main/MenuBar.vue";
 import Preview from "./components/tools/media_preview/Preview.vue";
@@ -53,7 +53,11 @@ onMounted(async () => {
     // dispatch
     await settingsManStore.initUserSettingsAction();  // 启动App时即加载user settings相关store变量
     await tabManStore.initOpenAppTab();  // 启动App时即加载标签页组件和相关store变量
+    await nextTick();  // 等界面完全渲染完成后，再做HarmonyOS判定与必需权限弹窗
     await harmonyOSPermsStore.setIsHarmonyOS();  // 检测是否是HarmonyOS
+    // 启动即检测4项必需权限是否都已授予：全部已授予则 isPermitted 直接为 true，权限说明窗不再出现。
+    // 故意不 await：系统权限面板可能长时间挂着，不能阻塞下面关窗确认监听的注册
+    harmonyOSPermsStore.checkHarmonyPerms();
     await ameLifecycleManStore.getAppVersion();  // 获得版本号
 
     window.confirmPreload.onAskForClose(async () => {
@@ -96,6 +100,10 @@ onMounted(async () => {
 });
 
 // methods
+const getHarmonyPerms = async () => {
+    // 拿全4个必需权限后 isPermitted 为 true，弹窗随即自动收起
+    await harmonyOSPermsStore.getHarmonyPerms();
+};
 const getAllMdzFolderPaths = () => {
     let mdzPaths = [];
     for (let [key, value] of tabManStore.tabList) {
@@ -321,7 +329,7 @@ const vFocus = {
 <template>
     <Transition>
         <!--模态框背景-->
-        <div class="modal" v-if="ameLifecycleManStore.showModal || tabManStore.showConfirmModal"></div>
+        <div class="modal" v-if="ameLifecycleManStore.showModal || tabManStore.showConfirmModal || harmonyOSPermsStore.shouldAskPerms"></div>
     </Transition>
 
     <!--模态框背景-输入密码专用-->
@@ -887,6 +895,55 @@ const vFocus = {
         </div>
     </Transition>
 
+    <!--HarmonyOS必需权限获取弹窗（无关闭按钮，只能靠获取权限关闭）-->
+    <Transition>
+        <div v-if="harmonyOSPermsStore.shouldAskPerms" class="confirm-dialog fonts">
+            <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
+                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                    <svg style="width: 100%; height: 100%;" viewBox="0 0 1024 1024"
+                         xmlns="http://www.w3.org/2000/svg">
+                        <path d="M512 96l320 112v256c0 208-136 392-320 448-184-56-320-240-320-448V208l320-112z"
+                              fill="#42b883"></path>
+                        <path d="M462 496v-52a50 50 0 0 1 100 0v52" fill="none" stroke="#FFFFFF"
+                              stroke-width="26"></path>
+                        <path d="M428 496h168a20 20 0 0 1 20 20v124a20 20 0 0 1-20 20H428a20 20 0 0 1-20-20V516a20 20 0 0 1 20-20z"
+                              fill="#FFFFFF"></path>
+                    </svg>
+                </div>
+                <div class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.title }}
+                </div>
+            </div>
+
+            <div style="height: 15px;"></div>
+
+            <div style="display: flex; flex-direction: column; width: 100%;">
+                <!--蓝色警示，与mdz保存设密码的说明同款样式-->
+                <div class="wrapper-info fonts-info info-border info-bg">
+                    <div class="harmony-perms-warning" style="margin-left: 5px;">
+                        {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.warning }}
+                    </div>
+                </div>
+
+                <div style="height: 15px;"></div>
+
+                <div v-for="(perm, index) in i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.permList"
+                     :key="index" class="harmony-perms-item">
+                    <div class="harmony-perms-index">{{ index + 1 }}</div>
+                    <div class="harmony-perms-text fonts">{{ perm }}</div>
+                </div>
+            </div>
+
+            <div style="height: 20px;"></div>
+
+            <div style="display: flex; width: 100%;">
+                <div class="confirm-dialog-confirm-button fonts harmony-perms-button" @click="getHarmonyPerms()">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.confirmButton }}
+                </div>
+            </div>
+        </div>
+    </Transition>
+
     <div class="main-page">
         <!--菜单栏-->
         <MenuBar/>
@@ -905,4 +962,44 @@ const vFocus = {
 </template>
 <style scoped>
 @import "./assets/main.css";
+
+.harmony-perms-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    min-height: 32px;
+}
+
+.harmony-perms-index {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background-color: #42b883;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 20px;
+}
+
+.harmony-perms-text {
+    color: #555555;
+    font-weight: bold;
+    word-break: break-word;
+}
+
+/* 「获取必需权限」按钮占满整个内容宽度 */
+.harmony-perms-button {
+    width: 100%;
+}
+
+/* 继承 .wrapper-info 的蓝色配色与边框，只把断词方式收回，避免长英文单词被硬拆。
+   Viewer.vue 里有全局 `* { word-break: break-all !important; }`，这里必须带 !important 并用两级选择器才压得住 */
+.wrapper-info .harmony-perms-warning {
+    word-break: normal !important;
+    overflow-wrap: break-word;
+}
 </style>

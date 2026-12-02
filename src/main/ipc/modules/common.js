@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 
 export const setOpenedFileHistory = (sqliteMan, fileName, filePath, openTime) => {
     // 成功打开文件后，将一条记录写入sqlite，一条记录包括：文件名、文件路径和打开时间str
@@ -97,6 +98,42 @@ export const copyOnHarmony = async (src, dest) => {
 
         readStream.pipe(writeStream);
     });
+};
+
+export const copyFolderOnHarmony = async (srcDir, destDir) => {
+    // 鸿蒙沙箱下 fs.cp 不可用：仅用「建目录 + 流式单文件拷贝」递归搬运整棵树
+    let entries;
+    try {
+        entries = await fs.promises.readdir(srcDir, { withFileTypes: true });
+    } catch (err) {
+        return { success: false, message: `读取目录失败: ${err.message}` };
+    }
+
+    try {
+        // recursive: true 保证中间层与空目录都能建出来；destDir 已存在时不报错（合并覆盖语义）
+        await fs.promises.mkdir(destDir, { recursive: true });
+    } catch (err) {
+        return { success: false, message: `创建目录失败: ${err.message}` };
+    }
+
+    for (const entry of entries) {
+        const srcPath = path.join(srcDir, entry.name);
+        const destPath = path.join(destDir, entry.name);
+
+        // 自拷贝保护：源与目标是同一路径时跳过，否则 createWriteStream 会把源文件截断成 0 字节
+        if (path.resolve(srcPath) === path.resolve(destPath)) continue;
+
+        if (entry.isDirectory()) {
+            const result = await copyFolderOnHarmony(srcPath, destPath);
+            if (!result.success) return result;   // 上抛第一条失败，保留原始 errno 文案供上层分类
+        } else if (entry.isFile()) {
+            const result = await copyOnHarmony(srcPath, destPath);
+            if (!result.success) return result;
+        }
+        // 其余类型（软链接、设备文件等）在鸿蒙沙箱内不会出现，跳过以免 createReadStream 挂死
+    }
+
+    return { success: true, message: '写入成功' };
 };
 
 export const fileNameIsContainsIllegalChar = (fileName) => {

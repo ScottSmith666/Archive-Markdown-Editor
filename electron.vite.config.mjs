@@ -40,7 +40,7 @@ const amePrintMathjax = () => ({
 export default defineConfig({
     main: {
         build: {
-            bytecode: true,
+            bytecode: false,  // 打包为鸿蒙时，该值需为false，否则应用启动会白屏
         }
     },
     preload: {

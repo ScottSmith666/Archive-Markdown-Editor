@@ -159,6 +159,17 @@ export const useI18nStore = defineStore('i18n',  {
                         "saveFileInMdz": {
                             "title": '保存mdz内嵌媒体文件',
                         },
+                        "harmonyPerms": {
+                            "title": '权限获取',
+                            "warning": '由于HarmonyOS权限管理十分严格，为确保软件正常运行，特此请求4个必需权限。',
+                            "permList": [
+                                '获取剪切板读写权限',
+                                '获取Documents目录读写权限',
+                                '获取Download目录读写权限',
+                                '获取Desktop目录读写权限',
+                            ],
+                            "confirmButton": '获取必需权限',
+                        },
                         "confirm": {
                             "confirmCloseTab": {
                                 "title": '确认关闭',
@@ -537,6 +548,17 @@ export const useI18nStore = defineStore('i18n',  {
                             "savePathRequired": '儲存失敗，未指定儲存路徑！',
                             "twicePasswordNotSame": '儲存失敗，兩次輸入的密碼不一致，請重新輸入！',
                         },
+                        "harmonyPerms": {
+                            "title": '權限取得',
+                            "warning": '由於HarmonyOS權限管理十分嚴格，為確保軟體正常運作，特此請求4個必需權限。',
+                            "permList": [
+                                '取得剪貼簿讀寫權限',
+                                '取得Documents目錄讀寫權限',
+                                '取得Download目錄讀寫權限',
+                                '取得Desktop目錄讀寫權限',
+                            ],
+                            "confirmButton": '取得必需權限',
+                        },
                         "confirm": {
                             "confirmCloseTab": {
                                 "title": '確認關閉',
@@ -905,6 +927,17 @@ export const useI18nStore = defineStore('i18n',  {
                             "forbiddenChars": 'Failed. File name contains illegal chars > < : \' | * ?',
                             "savePathRequired": 'Failed. Save path required.',
                             "twicePasswordNotSame": 'Failed. Two passwords do not match. Please re-enter.',
+                        },
+                        "harmonyPerms": {
+                            "title": 'Request Permissions',
+                            "warning": 'HarmonyOS manages permissions very strictly. To keep AME running properly, 4 required permissions are requested here.',
+                            "permList": [
+                                'Read and write the clipboard',
+                                'Read and write the Documents directory',
+                                'Read and write the Download directory',
+                                'Read and write the Desktop directory',
+                            ],
+                            "confirmButton": 'Grant Required Permissions',
                         },
                         "confirm": {
                             "confirmCloseTab": {
