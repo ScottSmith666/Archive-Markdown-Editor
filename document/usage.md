@@ -165,29 +165,7 @@ Archive Markdown Editor具有优秀的Markdown智能提示功能。当您在编�
 
 ![]($DOCUMENT_MEDIA/suggestions.png)
 
-#### 5. 安全模式
-
-> [!caution]
->
-> 可能会有心怀恶意的用户利用各类Markdown编辑器渲染HTML的特性，编写恶意内容，如`<script>...</script>`、`<img onclick="...">`等含有恶意脚本的内容
->
-> 我们称为跨站脚本攻击（Cross Site Scripting，XSS）
-
-当您怀疑将要打开的文件内容有问题，您可以先不要打开您认为有问题的文件，提前先进入设置
-
-![]($DOCUMENT_MEDIA/settings.png)
-
-将安全模式开启，然后退出设置。
-
-![]($DOCUMENT_MEDIA/open-safe-mode.png)
-
-安全模式开启后，编辑器和渲染器的联系将会断开，这样打开文件时渲染器就不会工作，也就不会执行恶意代码了。
-
-接下来只需要排除恶意代码即可。
-
-![]($DOCUMENT_MEDIA/pause-render.png)
-
-#### 6. 导出：HTML 与 PDF
+#### 5. 导出：HTML 与 PDF
 
 菜单栏 `文件 > 导出...` 可以把当前标签页的正文导出为 **HTML** 或 **PDF**。
 
@@ -222,7 +200,7 @@ PDF 的排版使用你在设置里选中的**查看器主题**，与 app 内预�
 >
 > 导出 PDF 的正文与 app 内预览走同一套 HTML 净化规则，`<script>`、`<iframe>` 一类的内容在导出前会被剥掉。HarmonyOS 平台暂不提供导出 PDF 入口。
 
-#### 7. 内置工具：LaTeX编辑器与Mermaid编辑器
+#### 6. 内置工具：LaTeX编辑器与Mermaid编辑器
 
 菜单栏 `工具 > LaTeX编辑器...` 与 `工具 > Mermaid编辑器...` 会各自以**独立标签页**打开一个“左写右看”的小工具。
 

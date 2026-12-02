@@ -164,29 +164,7 @@ For intelligent keyword suggestions, please refer to `Menu bar > Help > Markdown
 
 ![]($DOCUMENT_MEDIA/suggestions.png)
 
-#### 5. Safe Mode
-
-> [!caution]
->
-> Malicious users may exploit the HTML rendering features of various Markdown editors to write malicious content, such as `<script>...</script>` or `<img onclick="...">` containing malicious scripts.
->
-> This is called a cross-site scripting (XSS) attack.
-
-If you suspect that the content of a file you are about to open is problematic, you can refrain from opening the file beforehand and go to settings first.
-
-![]($DOCUMENT_MEDIA/settings.png)
-
-Enable safe mode, then exit settings.
-
-![]($DOCUMENT_MEDIA/open-safe-mode.png)
-
-When safe mode is enabled, the connection between the editor and the renderer will be broken, so the renderer will not work when a file is opened, and therefore malicious code will not be executed.
-
-The next step is simply to eliminate malicious code.
-
-![]($DOCUMENT_MEDIA/pause-render.png)
-
-#### 6. Exporting: HTML and PDF
+#### 5. Exporting: HTML and PDF
 
 The menu bar `File > Export...` exports the body of the current tab as **HTML** or **PDF**.
 
@@ -221,7 +199,7 @@ Two differences from exporting HTML:
 >
 > The body sent to the PDF exporter goes through the same HTML sanitizing rules as the in-app preview, so `<script>`, `<iframe>` and friends are stripped before exporting. PDF export is not offered on HarmonyOS.
 
-#### 7. Built-in Tools: LaTeX Editor and Mermaid Editor
+#### 6. Built-in Tools: LaTeX Editor and Mermaid Editor
 
 Menu `Tools > LaTeX Editor...` and `Tools > Mermaid Editor...` each open a "write on the left, see on the right" tool in **its own tab**.
 
