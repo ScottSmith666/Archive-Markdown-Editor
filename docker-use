@@ -1,0 +1,17 @@
+#!/bin/zsh
+
+docker build \
+  --add-host=host.docker.internal:host-gateway \
+  --build-arg HTTP_PROXY=http://host.docker.internal:7897 \
+  --build-arg HTTPS_PROXY=http://host.docker.internal:7897 \
+  --build-arg NO_PROXY=localhost,127.0.0.1 \
+  -t glibc231-image .
+
+docker run -it --name glibc231-env \
+  --env HTTP_PROXY="http://host.docker.internal:7890" \
+  --env HTTPS_PROXY="http://host.docker.internal:7890" \
+  --env NO_PROXY="localhost,127.0.0.1" \
+  -v $(pwd):/glibc231-dir \
+  glibc231-image bash
+
+docker cp glibc231-env:/app/dist ./dist

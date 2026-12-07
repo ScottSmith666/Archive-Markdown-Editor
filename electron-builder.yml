@@ -20,7 +20,10 @@ files:
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!utils/**'
+  - '!vibe-coding-logs/**'
   - '!test.js'
+  - '!change_log.txt'
+  - '!function_tests.md'
   # 然后是包含的文件
   # better-sqlite3 v13 起 gypfile:false，不再编译 build/，改为随包发布 prebuilds/<platform>-<arch>.node
   - 'node_modules/better-sqlite3/prebuilds/**'
