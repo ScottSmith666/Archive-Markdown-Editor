@@ -39,7 +39,7 @@ const settingsManStore = useSettingsManStore();
             <div class="explain">
                 {{ i18nStore.langPackage[settingsManStore.lang].defaultPage.activateHotKey }}
             </div>
-            <div style="height: 10px;"></div>
+            <div style="height: calc(10px * var(--ui-font-scale));"></div>
             <div class="hotkeys-container">
                 <div class="hotkey">Ctrl</div>
                 /
@@ -47,7 +47,7 @@ const settingsManStore = useSettingsManStore();
                 <div class="hotkey">⇧</div>
                 <div class="hotkey">H</div>
             </div>
-            <div style="height: 10px;"></div>
+            <div style="height: calc(10px * var(--ui-font-scale));"></div>
             <div class="explain">
                 {{ i18nStore.langPackage[settingsManStore.lang].defaultPage.motivation }}
             </div>

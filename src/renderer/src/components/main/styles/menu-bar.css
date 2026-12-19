@@ -1,6 +1,8 @@
 @import "../../../assets/base.css";
 
 p {
+    /* 这条是裸写的 p {}，Markdown 渲染区里的段落也吃它，乘倍数就等于放大了渲染区，
+       所以按 base.css 的口径保持不动（菜单项是 width:max-content，文字放大后自己会变宽） */
     padding: 0 0.3rem;
 }
 
@@ -12,20 +14,47 @@ p {
     position: relative;
     background-color: white;
     border-bottom: 1px solid #e3e3e3;
-    height: 30px;
+    /* 顶栏是「界面字体放大倍数」要放大的第一条横栏：字号按倍数走，栏高跟着一起长，
+       否则倍数调到 3 时菜单文字（36px）会被 30px 的栏高裁掉。
+       这里的 30px 与 workspace-page.css 等处 calc(100vh - ...) 里扣掉的 31px（30 + 1px 下边框）同口径 */
+    height: calc(30px * var(--ui-font-scale));
+    font-size: calc(1rem * var(--ui-font-scale));
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    /* 左右两坨内容（logo+菜单 / 预览·编辑·分屏开关）之间的排布交给 .nav-inner，
+       这里只负责把 .nav-inner 居中 */
+    justify-content: center;
+    padding-left: 1%;
+    padding-right: 1%;
+}
+
+/* 顶栏内容整体限宽并居中：1600px 以内 .nav-inner 占满，space-between 把模式开关顶到最右，
+   与改动前一模一样；超过 1600px（带鱼屏）后不再让开关离菜单越来越远
+   （实测原来菜单右沿 304px 时开关左沿已经跑到 2444px，中间空 2140px）。
+   height:100% 不能省：.nav-ico-position 用的是 height:100%，
+   父级高度必须是确定的，否则 logo 的 height:65% 会算成 0 */
+.nav-inner {
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding-left: 1%;
-    padding-right: 1%;
+    width: 100%;
+    height: 100%;
+    /* 限宽也是界面尺寸：倍数放大后菜单本身变宽，这个上限要同倍数放大，
+       否则 3 倍下带鱼屏的顶栏会比隔壁窄三倍 */
+    max-width: calc(1600px * var(--ui-font-scale));
 }
 
 .menu {
     box-shadow: 0 12px 32px rgba(0, 0, 0, .1), 0 2px 6px rgba(0, 0, 0, .08);
     border: 1px solid transparent;
     border-radius: 8px;
-    width: 200px;
+    /* 菜单项文字是 i18n 出来的，英文/繁体下 200px 装不下就会被挤出菜单框，
+       改成按内容取宽并给上限（上限按视口收，窄窗口不会顶出屏幕） */
+    min-width: calc(200px * var(--ui-font-scale));
+    width: max-content;
+    max-width: calc(100vw - 16px);
     background-color: white;
     transition: opacity 0.2s;
     position: fixed;
@@ -33,7 +62,7 @@ p {
 
 .menu-element p {
     /*width: 100%;*/
-    height: 30px;
+    height: calc(30px * var(--ui-font-scale));
     display: flex;
     align-items: center;
     /*margin-left: 16px;*/
@@ -41,7 +70,7 @@ p {
     border-radius: 6px;
     transition: color 0.2s, background-color 0.2s;
     cursor: pointer;
-    font-size: 0.75rem !important;
+    font-size: calc(0.75rem * var(--ui-font-scale)) !important;
 }
 
 .menu-element:hover {
@@ -57,28 +86,90 @@ p {
 .upper {
     position: absolute;
     z-index: 1000;
-    /*right: 0;*/
-    top: 20px;
+    /* 每个主菜单项现在各自是 .lower（position: relative），下拉相对自己定位，
+       所以不再需要模板里那套 margin-left: calc(N * (25px + 18px)) 的魔法偏移：
+       那套偏移假设每个标签都是 43px 宽，实测中文下已经偏 -9~-22px，
+       标签一变宽（切英文/繁体，或以后文案变长）编辑偏 -75px、帮助偏 -288px，
+       菜单会直接弹到隔壁菜单下面。-10px 沿用“文件”菜单原本的观感。 */
+    left: calc(-10px * var(--ui-font-scale));
+    /* 下拉窗的纵向起点是相对菜单标签自己定位的，标签文字放大多少，这里就要下移多少 */
+    top: calc(20px * var(--ui-font-scale));
+}
+
+/* 「帮助」→「帮助文档」这类可展开的子菜单项：整行横向排布，标签占满剩余宽度，
+   箭头钉在最右只用来提示「这里还有下一层」——它是向右开出的子菜单，所以箭头恒指向右，
+   展开/收起交给子菜单自己出现与否来表达，不再转箭头（转成朝下会和贴过来的子菜单角上打架）。
+   父级用 position:relative 给子菜单当定位基准 */
+.sub-menu-parent {
+    position: relative;
+}
+
+.sub-menu-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sub-menu-item p {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sub-menu-arrow {
+    flex: 0 0 auto;
+    /* 箭头是符号不是文案，不参与 i18n，也就不能被普惠体之类的正文字体影响行宽 */
+    font-family: Arial, "Segoe UI Symbol", sans-serif;
+    /* › 这个字符本身在 em 里偏小，字号要比菜单文字大一档才看得清；颜色与竖分隔线同灰 */
+    font-size: calc(1.1rem * var(--ui-font-scale));
+    line-height: 1;
+    color: #8e8e8e;
+    padding-right: calc(10px * var(--ui-font-scale));
+}
+
+/* 子菜单贴着父菜单右沿向外开。这条必须写在 .menu 之后：.menu 用的是 position:fixed，
+   同为单类选择器只能靠书写顺序覆盖（.upper 覆盖它也是这个原理） */
+.sub-menu-expand {
+    position: absolute;
+    z-index: 1001;
+    top: 0;
+    left: 100%;
+    /* 向外开时压掉几个像素，两级菜单看起来是一套而不是一直角 */
+    margin-left: calc(-4px * var(--ui-font-scale));
+}
+
+/* 顶到视口右沿时整份翻到左边开。开向由 MenuBar.vue 量出来再挂这个类，
+   不在 CSS 里写死视口断点：父菜单右沿在哪，取决于界面字体倍数与当前语言文案的长度 */
+.sub-menu-expand-left {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: calc(-4px * var(--ui-font-scale));
 }
 
 .bar-menu-position {
     /*margin-left: auto;*/
     display: flex;
     flex-direction: row;
+    /* 30px 左内边距原来挂在 .bar-menu-element 上（那时它是包住全部菜单的单个容器）。
+       现在每个菜单项都是一个小号 .bar-menu-element，间距必须挪到这里统一提供，
+       否则每项都会再多 30px，菜单之间的间距会被撑开 */
+    padding-left: calc(30px * var(--ui-font-scale));
 }
 
 .bar-menu-element {
-    padding-left: 30px;
     margin: 0;
     cursor: pointer;
     display: flex;
     align-items: center;
-    width: 100%;
+    /* 按内容取宽、不参与伸缩：width:100% 在“一个容器装全部菜单”时靠 flex 收缩侥幸没出问题，
+       拆成每项一个容器后会让 5 项平分宽度，间距直接失控 */
+    flex: 0 0 auto;
     user-select: none;
 }
 
 .bar-menu-element-txt {
-    font-size: 0.75rem;
+    font-size: calc(0.75rem * var(--ui-font-scale));
     transition: color 0.2s;
 }
 
@@ -105,15 +196,16 @@ p {
 }
 
 .break {
+    /* 竖分隔线按 border 同口径不放大，3 倍下变成 3px 的黑条会明显变粗 */
     width: 1px;
     height: 70%;
     background-color: #8e8e8e;
-    margin-left: 10px;
+    margin-left: calc(10px * var(--ui-font-scale));
     opacity: 40%;
 }
 
 .main-menu-separator {
-    width: 25px;
+    width: calc(25px * var(--ui-font-scale));
 }
 
 .preview-edit-toggle-toolbar {

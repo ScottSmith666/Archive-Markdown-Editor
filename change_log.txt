@@ -1,18 +1,65 @@
-1.2.7
+简体中文
+
+1.2.8
 
 修复：
-1. 修复了*.mdz格式的一个重大问题，修复后的*.mdz文件格式细节见README.md以及release 1.2.7的SPEC.md。
-2. 修复了混合模式下右边渲染区底部显示不完全的问题。
-3. 修复了导出HTML产物需要联网才能正常显示公式、图表等元素的问题。
+1. 修复了预览模式下滚动条无法点击的问题。
+2. 修复了各界面未做响应式布局的问题。
 
 新增：
-1. 新增了Linux和HarmonyOS通过点击文件默认以AME打开的功能
-2. 支持导出PDF的功能
+1. 新增了HarmonyOS平台导出PDF的功能。
+2. 新增了调节界面字体大小的功能。
+3. 新增了查看文件属性的功能。
+4. 新增了从“编辑”菜单打开查找工具栏的功能。
+5. 新增了调节渲染区字体大小的功能。
+6. 新增了拖入文件即可打开的功能。
 
 计划新增功能：
 1. 支持选择不同编码方式打开文件。
 2. 支持暗夜模式以及更改编辑器主题样式的功能。
-3. 支持将文件拖入AME打开。
-4. 支持导出docx格式
-5. 支持导出.mdz时可选择将网络图片离线化打包
+3. 支持导出.mdz时可选择将网络图片离线化打包
+...
+
+繁體中文
+
+1.2.8
+
+修復：
+1. 修復了預覽模式下捲軸無法點擊的問題。
+2. 修復了各界面未做響應式佈局的問題。
+
+新增：
+1. 新增了HarmonyOS平台匯出PDF的功能。
+2. 新增了調節介面字體大小的功能。
+3. 新增了檢視文件屬性的功能。
+4. 新增了從「編輯」選單開啟尋找工具列的功能。
+5. 新增了調節渲染區字型大小的功能。
+6. 新增了拖入檔案即可開啟的功能。
+
+計劃新增功能：
+1. 支援選擇不同編碼方式開啟檔案。
+2. 支援暗夜模式以及更改編輯器主題樣式的功能。
+3. 支援匯出.mdz時可選擇將網路圖片離線化打包
+...
+
+English
+
+1.2.8
+
+Fixed:
+1. Fixed the scrollbar being unclickable in View Mode.
+2. Fixed the missing responsive layouts across the interface.
+
+Added:
+1. Added PDF export for HarmonyOS.
+2. Added adjustable UI font size.
+3. Added File Properties.
+4. Added a Find entry to the Edit menu.
+5. Added adjustable viewer font size.
+6. Added opening files by dropping them onto AME.
+
+Planned:
+1. Support choosing the text encoding used to open a file.
+2. Support dark mode and changing the editor theme style.
+3. Support optionally packing network images offline when exporting .mdz
 ...

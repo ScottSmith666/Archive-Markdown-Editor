@@ -1,6 +1,6 @@
 {
     "name": "archive-markdown-editor",
-    "version": "1.2.7",
+    "version": "1.2.8",
     "description": "A simple, beautiful and powerful markdown & mdz file editor.",
     "main": "./out/main/index.js",
     "author": "Scott Smith",
@@ -60,7 +60,6 @@
         "@vitejs/plugin-vue": "^6.0.11",
         "electron": "^45.5.0",
         "electron-builder": "^26.18.0",
-        "electron-rebuild": "^3.2.9",
         "electron-vite": "^6.0.0",
         "eslint": "^10.15.0",
         "eslint-plugin-vue": "^10.12.1",

@@ -42,6 +42,17 @@ body {
     overflow: visible !important;
 }
 
+/* 渲染区字体放大倍数（用户设置 viewer_font_scale，渲染区右上角那个滑钮）。
+   主进程在 START 之前用 __AME_PRINT_SET_SCALE__ 把倍数写成 <html> 上的 --ame-print-font-scale，
+   整份正文按 zoom 放大：页宽固定，折行宽度于是变成“页宽 / 倍数”，字变大、每页装的东西变少、
+   页数变多，屏幕上看到多大纸上就多大，也不会横向裁切。mermaid 出图和 MathJax 断行
+   量的是缩放后的容器宽，跟着一起放大。
+   默认取 1，而 zoom:1 是空操作：没碰过滑钮的人这份PDF和以前逐字节一致。
+   只缩放 #ame-print-body 这一层，#viewer-content 不动，理由见 ame-print.html 里的注释 */
+#ame-print-body {
+    zoom: var(--ame-print-font-scale, 1);
+}
+
 /* 屏幕上的横向滚动容器，纸面上必须改成“可见”，否则宽表格和长代码会被裁成一截 */
 #viewer-content .md-block,
 #viewer-content .table-container,
@@ -162,4 +173,60 @@ canvas {
 .ame-print-media-caption {
     color: #555555;
     word-break: break-word;
+}
+
+/* ===== 鸿蒙位图分页模式 =====
+   html.ame-harmony-mode 与 .ame-harmony-footer 只由 print.js 的 harmonyPaginate
+   挂上，服务 src/main/print/harmony_pdf.js 那条独立链路；printToPDF 那条链路永远不加
+   这个类，下面几段规则对它来说是死代码。 */
+html.ame-harmony-mode,
+html.ame-harmony-mode body {
+    /* 逐页抓图靠 transform 位移，文档本身不许滚动：Chromium 的滚动条会被一起抓进PDF */
+    overflow: hidden !important;
+}
+
+html.ame-harmony-mode #viewer-content {
+    /* 页脚是 #viewer-content 里的 absolute 元素，得有个定位祖先才好按内容坐标摆位。
+       页脚只在这一条链路里存在，printToPDF 那边不加这个类，布局分毫不变 */
+    position: relative;
+}
+
+.ame-harmony-footer {
+    /* 我们自己画的页脚：每一页一条，由 print.js 在 START 收尾时一次全部摆好
+       （隐藏抓图窗口的抓图结果比请求慢一张，晚画的东西赶不上，见 print.js 那节开头的说明）。
+       字号按 96CSSpx→72pt 折算，12px ≈ 9pt，与 printToPDF 的 footerTemplate 同观感。
+       挂在 #viewer-content 里而不是 body，并用 absolute 而不是 fixed：
+       挂 body 上的元素和 fixed 元素在隐藏窗口的抓图里都会消失（实测），
+       而 #viewer-content 里的正文每一页都抓得出来。
+       top 由 print.js 按页写入，落点就是“这一页视口的底部” */
+    position: absolute;
+    left: 0;
+    width: 100%;
+    z-index: 999;
+    text-align: center;
+    font-size: 12px;
+    line-height: 16px;
+    color: #666666;
+    /* pre 而不是 normal：页脚里的分隔是连写的好几个空格，normal 会被HTML折叠成一个 */
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    /* 默认藏好：页脚是分页时一次性全画好的，同时可见会串到邻页画面里，抓哪页才掀开哪条 */
+    visibility: hidden;
+}
+
+.ame-harmony-mask {
+    /* 每页一条“本页以下都是下一页”的遮罩。抓图框是整个视口（innerHeight 高），
+       每页正文却只预算了 innerHeight-34，块边界提前换页时多出的那一截更长，
+       不盖掉就会让下一页的正文在本页底部重复一遍；capturePage() 给不了裁剪矩形，
+       只能这么铺。top/height/背景色由 print.js 分页时逐页写死，这里给公共样式。
+       z-index 在正文之上、页脚（999）之下，本页页脚照样印得出来；
+       默认 hidden，抓哪页掀开哪条，见 print.js 的 harmonyRevealPage */
+    position: absolute;
+    left: 0;
+    width: 100%;
+    z-index: 900;
+    visibility: hidden;
+    pointer-events: none;
 }

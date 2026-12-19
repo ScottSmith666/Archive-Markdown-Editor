@@ -21,10 +21,14 @@ Then continue compiling, and there will be no more errors.
 
 ## II. Special features and AME-specific syntax
 
+> [!caution]
+> 
 > CAUTION: If you need to write Markdown across different software, please <u>do not save as an mdz file</u> and <u>do not use AME-specific syntax</u>. Saving the mdz file as an md file will solve most of the problems that occur when writing Markdown across different software.
 
 #### 1. The new file format "mdz"
 
+> [!tip]
+> 
 > The essence of inserting multimedia in traditional Markdown is to insert **the location information of the specified multimedia** (including online URLs/offline file paths). Markdown is **not strongly bound to multimedia files**, which easily leads to the problem of **multimedia loss**, affecting the readability of Markdown articles. Moreover, scattered multimedia files and Markdown files mixed together are inconvenient for archiving and management.
 >
 > This format can effectively **EMBED MULTIMEDIA FILES such as images, videos, and audio** in Markdown (including common file types such as PDF, docx, pptx, xlsx, and compressed files).
@@ -55,12 +59,16 @@ The Markdown file inside `mdz_contents` always has the fixed name `content.md`, 
 
 The names of the media files inside the `media_src` folder do not need to be fixed.
 
+> [!tip]
+>
 > Because nothing inside the archive depends on the `.mdz` file name, you can freely rename a `.mdz` file (for example in your file manager) and it will still open correctly.
 >
 > Older `.mdz` files, whose inner Markdown file was named after the `.mdz` file, are still supported: Archive Markdown Editor opens that file as-is, and rewrites it as `content.md` the next time you save.
 
 When opening an `.mdz` file, Archive Markdown Editor extracts it into a hidden folder named `._mdz_content.<mdz file name>` next to the `.mdz` file; this folder is removed again once the document tab is closed. Since that folder name is derived from the **current** file name, renaming a `.mdz` file does not break its internal media links either.
 
+> [!caution]
+>
 > ATTENTION: Archive Markdown Editor reads mdz files by decompressing them, so it will occupy 2 times or more of the storage space.
 
 Saving as an MDZ file is very easy. Just click "Save As".
@@ -108,7 +116,7 @@ When you successfully open an encrypted .mdz file, you will find that the corres
 > [!caution]
 >
 > CAUTION: To prevent data leakage, Archive Markdown Editor **DOES NOT persistently store your password in any way**. Please remember your password! If you lose your password due to your own reasons and cannot open the encrypted .mdz file, you will be **at your own risk**!
->
+> 
 > We recommend setting a strong password to prevent brute-force attacks!
 
 #### 3. It can embed more than just images.
@@ -129,17 +137,29 @@ If your multimedia filename contains spaces (such as "media space.mp4"), you can
 
 In this section, the caption, which was originally a Markdown image statement, has been further subdivided to support multimedia: `${video}:` can contain any content. The `${video}:` part is a fixed-structure multimedia format identifier (note the colon).
 
+The effect is as follows:
+
+[${video}:这里可以填写任何内容](https://github.com/ScottSmith666/Archive-Markdown-Editor/blob/main/document/media/media.mp4)
+
 When you want to insert audio, AME's specific syntax is as follows:
 
 ```AME-specific-syntax
 ![${audio}:anything here](/path/to/media.mp3)
 ```
 
+The effect is as follows:
+
+[${audio}:这里可以填写任何内容](https://github.com/ScottSmith666/Archive-Markdown-Editor/blob/main/document/media/media.mp3)
+
 Of course, some might also say that Archive Markdown Editor also supports sharing an interesting file along with the .mdz file. AME's unique syntax is as follows:
 
 ```AME-specific-syntax
 ![${file}:anything here](/path/to/download.txt)
 ```
+
+The effect is as follows:
+
+[${file}:这里可以填写任何内容](https://github.com/ScottSmith666/Archive-Markdown-Editor/blob/main/document/media/download.txt)
 
 Click to save to any location (if you can).
 
@@ -150,6 +170,10 @@ Of course, if you find the audio or video content interesting, you can change it
 
 ![${file}:anything here](/path/to/media.mp3)
 ```
+
+[${file}:这里可以填写任何内容](https://github.com/ScottSmith666/Archive-Markdown-Editor/blob/main/document/media/media.mp4)
+
+[${file}:这里可以填写任何内容](https://github.com/ScottSmith666/Archive-Markdown-Editor/blob/main/document/media/media.mp3)
 
 #### 4. Intelligent suggestions make writing easier
 
@@ -192,7 +216,9 @@ Two differences from exporting HTML:
 
 > [!note]
 >
-> The body sent to the PDF exporter goes through the same HTML sanitizing rules as the in-app preview, so `<script>`, `<iframe>` and friends are stripped before exporting. PDF export is not offered on HarmonyOS.
+> The body sent to the PDF exporter goes through the same HTML sanitizing rules as the in-app preview, so `<script>`, `<iframe>` and friends are stripped before exporting.
+>
+> On HarmonyOS a **separate exporter** is used: Electron on that platform has no `printToPDF` backend, so AME lays the document out exactly the same way, screenshots every page and then assembles those full-page images into a PDF. It looks identical, but every page is a bitmap — **text cannot be selected or searched and the files are noticeably larger**; the "background colours and images" and "PDF outline bookmarks" options are not offered there (a bitmap has no background switch and no vector outline to build).
 
 #### 6. Built-in Tools: LaTeX Editor and Mermaid Editor
 
@@ -221,9 +247,36 @@ A few practical notes:
 >
 > The preview reuses the very same offline MathJax and Mermaid assets as the in-app preview, so no network is needed. The left-hand side only ever holds source text and is never rewritten by the typesetter.
 
+#### 7. Viewer font scale slider
+
+A small translucent slider sits permanently in the top-right corner of the viewer; it turns fully opaque when you point at it. Drag it left or right to set the **viewer font scale** continuously: far left is 1x, far right is 3x, any decimal in between works, and it applies the moment you let go. The slider deliberately shows no number, to stay out of the way.
+
+| Aspect | Detail |
+|:---|:---|
+| What grows | Body text, code blocks and tables grow together with their line height, paragraph spacing and indentation |
+| Line width | Unchanged. Only the type size grows, the text column still follows the window width, so no extra horizontal scrollbar appears |
+| Relation to the UI font scale | The two are independent. In settings, `Appearance > UI Font Scale` covers interface text (menu bar, tabs, settings page - but not the editor or viewer text), while this slider covers the viewer only |
+| Remembered | The value is stored in your settings and restored on the next start; drag it back to the far left for 1x |
+| Export | HTML and PDF export (including the HarmonyOS page-by-page capture path) lay the document out at the same scale, so the type size on paper matches what you see on screen |
+
+#### 8. File Properties and Find
+
+As soon as the active tab is a document (opened or newly created), two more menu items show up:
+
+| Menu | What it does |
+|:---|:---|
+| `File > File Properties` | Shows the current document's **file name**, **location** (with `Open Path` and `Copy Path` buttons next to it, for revealing the containing folder and copying the path to the clipboard), **file size** (in KiB) and **modified time** (`yyyy-mm-dd hh:mm:ss`) |
+| `Edit > Find` | Opens the editor's find widget - the same as pressing `Ctrl` `F` inside the editor. If you are in preview mode, AME switches to edit mode first |
+
+> [!note]
+>
+> A document that has never been saved has no on-disk information yet: `File Properties` shows `-` for location, file size and modified time. Save it, then open the dialog again to see the real values.
+>
+> Both items only exist while the active tab is a document; they stay hidden on the welcome page and on the built-in tool tabs.
+
 ## III. Archive Markdown Editor Hotkey Table
 
-| Operation       | Windows/Linux    | macOS         |
+| Operation       | Windows/Linux/HarmonyOS     | macOS         |
 |:---------|:-------------------|:----------------|
 | New File     | `Ctrl` `N`         | `⌘` `N`         |
 | Open File     | `Ctrl` `O`         | `⌘` `O`         |
@@ -232,6 +285,7 @@ A few practical notes:
 | Undo/Redo    | `Ctrl` `Z`/`Y`     | `⌘` `Z`/`Y`     |
 | Open User Guide   | `Ctrl` `Shift` `H` | `⌘` `Shift` `H` |
 | Open Settings     | `Ctrl` `,`         | `⌘` `,`         |
+| Find (in the editor) | `Ctrl` `F`     | `⌘` `F`         |
 | Exit AME    | `Ctrl` `Q`         | `⌘` `Q`         |
 
 ## IV. Set AME as the default app for md, mdz and txt on Linux

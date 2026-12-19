@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
         <div class="tool-editor">
             <div class="title1">
                 <div class="title1-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h1>
                     {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mermaidEditor.tabTitle }}
                 </h1>
@@ -158,14 +158,14 @@ onBeforeUnmount(() => {
                     <div class="side-toolbar">
                         <div class="title2">
                             <div class="title2-block"></div>
-                            <div style="width: 8px"></div>
+                            <div style="width: calc(8px * var(--ui-font-scale))"></div>
                             <h2>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mermaidEditor.editorTitle }}</h2>
                         </div>
                         <div class="media-button-group">
                             <div class="copy-code-button" @click="copyCode">
                                 {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mermaidEditor.copyButton }}
                             </div>
-                            <div style="width: 15px"></div>
+                            <div style="width: calc(15px * var(--ui-font-scale))"></div>
                             <div class="delete-button" @click="clearCode">
                                 {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mermaidEditor.clearButton }}
                             </div>
@@ -178,7 +178,7 @@ onBeforeUnmount(() => {
                     <div class="side-toolbar">
                         <div class="title2">
                             <div class="title2-block"></div>
-                            <div style="width: 8px"></div>
+                            <div style="width: calc(8px * var(--ui-font-scale))"></div>
                             <h2>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mermaidEditor.previewTitle }}</h2>
                         </div>
                     </div>

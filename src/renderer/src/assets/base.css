@@ -5,6 +5,35 @@
     --main-color-G: 185;
     --main-color-B: 131;
 
+    /* 界面字体放大倍数（设置→外观→界面字体放大倍数），只写一次到这里，
+       实际取值由 settings-man.js 的 applyUiFontScale() 以行内样式盖在 <html> 上。
+       口径：放大的是「整条界面外壳」，等价于把界面等比放大，所以凡是要容纳文字的东西都一起乘
+       calc(原值 * var(--ui-font-scale))：字号、行高、padding、margin、gap、图标与按钮尺寸、
+       横栏高度、弹层与浮层宽高。只乘字号不乘间距的话，倍数一大文字就把盒子塞满，
+       观感是「版式被挤窄」，实测标签栏左右 padding、设置项 padding 都踩过这个坑。
+       不乘的：border/outline 宽度、border-radius、box-shadow（乘了会改设计风格），
+       百分比与 vw/vh（本来就是跟着视口走的），以及 em 单位的字号
+       （它跟着所在容器的基准字号走，容器基准已经乘过，再乘就是二次放大）。
+       编辑区（Monaco）与渲染区（#viewer-content 与各 viewer 主题）不参与这个倍数，
+       所以这两块既不能挂基准字号，也不要改成 calc。唯一的例外是 Monaco 的右键菜单：
+       它是独立浮层而不是编辑区本身，字号跟界面对不上会很突兀，走的是下面那个变量；
+       另外像 base/menu-bar 里裸写的 p {} 这类会同时命中 Markdown 渲染区的规则也不要动。
+       渲染区另有一个独立的 --viewer-font-scale（渲染区右上角滑钮），与这个变量互不相干 */
+    --ui-font-scale: 1;
+
+    /* 渲染区字体放大倍数（渲染区右上角的无级滑钮，1~3），取值由 settings-man.js 的
+       applyViewerFontScale() 以行内样式盖在 <html> 上。生效方式是给 #viewer-content 整体加
+       CSS zoom，而不是改基准字号 —— 各 viewer 主题里全是裸 px 的字号/间距/边框，em 推不动。
+       阅读区正文的 max-width 上限要按倍数除回去（见 Viewer.vue 里的注释），
+       这样放大只让字变大，屏幕上的行宽保持不变，等价于浏览器的页面缩放 */
+    --viewer-font-scale: 1;
+
+    /* Monaco 右键菜单的字号。菜单被 Monaco 装进自己 attachShadow 出来的 shadow root 里，
+       页面里的选择器穿不进去，只有自定义属性能靠继承进去，所以由 vendored monaco 那边来读这个变量
+       （monaco-editor/esm/vs/base/browser/ui/menu/menu.js，搜 AME-MONACO-PATCH）。
+       13px 是 Monaco 上游写死的默认值，这里乘上界面字体放大倍数，条目高度是 2em 会跟着长 */
+    --ame-monaco-menu-font-size: calc(13px * var(--ui-font-scale));
+
     --markdown-alert-note-color: rgba(47, 129, 247, 1);
     --markdown-alert-note-bg-color: rgba(47, 129, 247, 0.06);
     --markdown-alert-tip-color: rgba(63, 185, 80, 1);

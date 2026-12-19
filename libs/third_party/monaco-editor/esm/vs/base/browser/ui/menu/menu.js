@@ -752,7 +752,11 @@ function formatRule(c) {
 function getMenuWidgetCSS(style, isForShadowDom) {
     let result = /* css */ `
 .monaco-menu {
-	font-size: 13px;
+	/* AME-MONACO-PATCH: 这里的字号交给页面接管（变量定义在 src/renderer/src/assets/base.css 的 :root 里），
+	   目的是让右键菜单跟着「设置 - 外观 - 界面字体放大倍数」一起放大。
+	   菜单条目在 Monaco 里全是 font-size: inherit 且条目高度是 height: 2em，所以只有根节点这一处能整体缩放；
+	   上游默认值是 13px，写在兜底值里，升级 monaco-editor 时请保留本行 */
+	font-size: var(--ame-monaco-menu-font-size, 13px);
 	border-radius: 5px;
 	min-width: 160px;
 }

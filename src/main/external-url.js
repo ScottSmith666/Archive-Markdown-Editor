@@ -2,7 +2,7 @@ import {shell} from "electron";
 
 // 外部 URL 的协议白名单：只有这几种协议允许交给系统默认程序打开。
 // 交给 shell.openExternal 的 URL 有两个来源都不可信：
-//   1. src/main/ipc/index.js 的 "open-url"，URL 由渲染端传来，源头是 markdown 正文里的链接；
+//   1. src/main/ipc/modules/systemIpc.js 的 "open-url"，URL 由渲染端传来，源头是 markdown 正文里的链接；
 //   2. src/main/window/index.js 的 setWindowOpenHandler，URL 由页面里的脚本或 target=_blank 决定。
 // 一旦不做限制，file:、任意自定义协议、Windows 上的可执行路径等都可能被用来启动本地程序，
 // 因此新增的协议必须显式加进这里，而不是反过来按黑名单排除。

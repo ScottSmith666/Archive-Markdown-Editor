@@ -1,0 +1,273 @@
+<!doctype html>
+<!--
+  AME 的启动屏（splash）。
+  它不属于应用界面：主进程在 app.whenReady() 里先以一个小无边框窗打开它
+  （src/main/window/splash.js，ame-app://bundle/splash.html），停留 2 秒且主窗口首帧就绪后
+  自动关闭，把屏幕交给主界面。刻意做到：
+  1) 不注入 preload，本页面不持有任何 IPC 能力，主窗口能做的事它一件都做不了；
+  2) 不引任何外部资源：背景气泡由 <canvas> 现画，logo 由 electron.vite.config.mjs 的
+     ame-splash-logo 插件把 resources/SSS.svg 原文内联进来（见下面的占位注释），
+     整页离线，也不需要把 logo 再拷一份进渲染产物目录；
+  3) 版本号不在源码里抄（仓库只有 package.json 一份版本来源，见 utils/syncver.js），
+     由主进程加载完成后用 __AME_SPLASH_SET_VERSION__ 单向注入 app.getVersion()。
+-->
+<html lang="zh">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>Archive Markdown Editor</title>
+    <style>
+        /* 标题用普惠体 Heavy，素材与界面正文字体同一目录、同一来源（见 base.css 的 @font-face），
+           不额外拷一份字体。注册成 font-weight:900 并按 900 取用，避免浏览器拿 Bold 再假粗一遍 */
+        @font-face {
+            font-family: AlibabaPuHuiTi;
+            src: url("./src/assets/fonts/AlibabaPuHuiTi/woff2/Alibaba-PuHuiTi-Heavy.woff2");
+            font-weight: 900;
+            font-style: normal;
+        }
+
+        /* 版本号那行用同一族的 Regular（字重口径与 base.css 里既有的 @font-face 一致）：
+           注册成 normal 且按 400 取用，两者对得上，不会被合成假粗或假细 */
+        @font-face {
+            font-family: AlibabaPuHuiTi;
+            src: url("./src/assets/fonts/AlibabaPuHuiTi/woff2/Alibaba-PuHuiTi-Regular.woff2");
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        /* 文字与 logo 同用一个深灰，观感上是一套东西；背景走浅色多彩气泡 */
+        :root {
+            --ink: #39404d;
+            --ink-soft: #5e6674;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #f7fafd;
+            cursor: default;
+            user-select: none;
+            /* 启动屏只写拉丁字与数字，用系统字体栈即可，不必把普惠体再引一遍 */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue",
+            "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
+        }
+
+        #splash-bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+        }
+
+        /* 左上与左下各压一层白色柔光：气泡飘到文字后面时字也始终读得清；
+           inset 的 1px 描边让无边框方窗在浅色桌面上仍有一条干净的分界 */
+        .splash-veil {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(120% 90% at 0 0, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.55) 45%, rgba(255, 255, 255, 0) 72%),
+                radial-gradient(120% 90% at 0 100%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.5) 45%, rgba(255, 255, 255, 0) 72%);
+            box-shadow: inset 0 0 0 1px rgba(57, 64, 77, 0.08);
+        }
+
+        .splash-heading {
+            position: absolute;
+            top: 34px;
+            left: 36px;
+            right: 28px;
+        }
+
+        .splash-name {
+            color: var(--ink);
+            font-family: AlibabaPuHuiTi, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            font-size: 31px;
+            font-weight: 900;
+            line-height: 1.25;
+            letter-spacing: 0.2px;
+        }
+
+        .splash-version {
+            margin-top: 4px;
+            color: var(--ink-soft);
+            font-family: AlibabaPuHuiTi, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+            font-size: 19px;
+            font-weight: 400;
+            line-height: 1.2;
+        }
+
+        .splash-logo {
+            position: absolute;
+            left: 36px;
+            bottom: 28px;
+        }
+
+        /* logo 是 resources/SSS.svg 原样内联进来的，它自带 fill="#000"；
+           呈现属性的优先级低于任何 CSS 规则，所以这里能把标识调成和文字同一支深灰，
+           选择器只取 svg 的直接子 rect，defs 里那几个用于遮罩的 rect 不受影响 */
+        .splash-logo svg {
+            display: block;
+            height: 34px;
+            width: auto;
+        }
+
+        .splash-logo svg > rect {
+            fill: var(--ink);
+        }
+    </style>
+</head>
+
+<body>
+<!-- 背景气泡：全部由脚本现画，没有任何图片资源 -->
+<canvas id="splash-bubbles"></canvas>
+<div class="splash-veil"></div>
+
+<div class="splash-heading">
+    <div class="splash-name">Archive Markdown Editor</div>
+    <div class="splash-version" id="splash-version"></div>
+</div>
+
+<div class="splash-logo"><!--AME:SPLASH-LOGO--></div>
+
+<script>
+    // 版本号由主进程在页面加载完成后单向注入，页面自己既没有 preload 也不猜
+    window.__AME_SPLASH_SET_VERSION__ = function (version) {
+        document.getElementById("splash-version").textContent = version ? String(version) : "";
+    };
+
+    (function () {
+        var canvas = document.getElementById("splash-bubbles");
+        var ctx = canvas.getContext("2d");
+        var palette = [
+            [66, 185, 131],   // AME 主色（薄荷绿）
+            [94, 175, 247],   // 天空蓝
+            [163, 130, 247],  // 薰衣草紫
+            [250, 168, 120],  // 蜜桃橙
+            [250, 208, 96],   // 柠檬黄
+            [244, 143, 177]   // 樱花粉
+        ];
+        var bubbleCount = 20;
+        var bubbles = [];
+        var width = 0;
+        var height = 0;
+
+        function random(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        // 半径按幂分布压到小泡为主：大泡一多整屏就成了一片色块，字反而看不清
+        function makeBubble(spread) {
+            var radius = 4 + Math.pow(Math.random(), 3) * 95;
+            return {
+                color: palette[Math.floor(Math.random() * palette.length)],
+                radius: radius,
+                x: random(0, width),
+                // 首次铺满整屏，之后新泡都从屏幕下缘冒出来
+                y: spread ? random(0, height) : height + radius + random(0, height * 0.3),
+                // 小泡飘得快、大泡飘得慢，比匀速更像真的气泡
+                speed: random(7, 26) * (1 - radius / 260),
+                sway: random(4, 20),
+                swaySpeed: random(0.1, 0.4),
+                phase: random(0, Math.PI * 2),
+                alpha: random(0.12, 0.34)
+            };
+        }
+
+        function drawBackground() {
+            var gradient = ctx.createLinearGradient(0, 0, width, height);
+            gradient.addColorStop(0, "#fdfeff");
+            gradient.addColorStop(1, "#e9f1f9");
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        function drawBubble(bubble, x) {
+            var red = bubble.color[0];
+            var green = bubble.color[1];
+            var blue = bubble.color[2];
+            // 中心几乎透明、边缘才上色：这样出来的是“气泡”而不是一坨实心圆点
+            var gradient = ctx.createRadialGradient(
+                x - bubble.radius * 0.3, bubble.y - bubble.radius * 0.35, bubble.radius * 0.08,
+                x, bubble.y, bubble.radius
+            );
+            gradient.addColorStop(0, "rgba(" + red + ", " + green + ", " + blue + ", " + bubble.alpha * 0.08 + ")");
+            gradient.addColorStop(0.72, "rgba(" + red + ", " + green + ", " + blue + ", " + bubble.alpha * 0.5 + ")");
+            gradient.addColorStop(1, "rgba(" + red + ", " + green + ", " + blue + ", " + bubble.alpha + ")");
+            ctx.beginPath();
+            ctx.arc(x, bubble.y, bubble.radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            if (bubble.radius > 26) {
+                ctx.beginPath();
+                ctx.arc(x - bubble.radius * 0.36, bubble.y - bubble.radius * 0.4, bubble.radius * 0.13, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+                ctx.fill();
+            }
+        }
+
+        function drawAll() {
+            drawBackground();
+            for (var i = 0; i < bubbles.length; i++) {
+                var bubble = bubbles[i];
+                drawBubble(bubble, bubble.x + Math.sin(bubble.phase) * bubble.sway);
+            }
+        }
+
+        function setup() {
+            // 高分屏按 dpr 铺实际像素，否则圆边会有锯齿；上限 2 足够，再多纯属浪费功耗
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function start() {
+            var last = 0;
+            var step = function (time) {
+                // 窗口刚建起来时 time 可能是很大的一步，夹住，避免气泡瞬移出屏
+                var delta = Math.min((time - last) / 1000, 0.05);
+                last = time;
+                drawBackground();
+                for (var i = 0; i < bubbles.length; i++) {
+                    var bubble = bubbles[i];
+                    bubble.y -= bubble.speed * delta;
+                    bubble.phase += bubble.swaySpeed * delta;
+                    if (bubble.y + bubble.radius < 0) {
+                        bubbles[i] = makeBubble(false);
+                        continue;
+                    }
+                    drawBubble(bubble, bubble.x + Math.sin(bubble.phase) * bubble.sway);
+                }
+                requestAnimationFrame(step);
+            };
+            requestAnimationFrame(function (time) {
+                last = time;
+                requestAnimationFrame(step);
+            });
+        }
+
+        setup();
+        for (var i = 0; i < bubbleCount; i++) {
+            bubbles.push(makeBubble(true));
+        }
+
+        // 系统要求减少动效时只画一帧静帧，气泡照常好看，只是不动
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            drawAll();
+        } else {
+            start();
+        }
+
+        window.addEventListener("resize", function () {
+            setup();
+            drawAll();
+        });
+    })();
+</script>
+</body>
+</html>

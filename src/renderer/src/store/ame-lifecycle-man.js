@@ -12,6 +12,9 @@ export const useAmeLifecycleManStore
             showExport: false,
             showExportPdf: false,
             showPreview: false,
+            showFileProperties: false,
+            showDragDrop: false,  // 拖放文件时铺满整窗的提示层
+            dragDropUnsupported: false,  // 提示层文案：true=拖进来的是AME不认的格式
             appVersion: '',
             tLevel: 'info',  // 普通弹出提示框的等级，分为success、info和fail
             tipContent: '',  // 普通弹出提示框的内容
@@ -35,7 +38,16 @@ export const useAmeLifecycleManStore
                 this.showExportPdf = object.wantToOpen;
             } else if (object.kind === 'preview') {
                 this.showPreview = object.wantToOpen;
+            } else if (object.kind === 'file-properties') {
+                // 「文件属性」弹窗（文件名、所在路径、大小、修改时间）
+                this.showFileProperties = object.wantToOpen;
             }
+        },
+        toggleDragDrop(object) {
+            // object: {wantToOpen: true or false, unsupported: true or false}
+            // 独立于 showModal：那面背景属于已经开着的弹窗，拖文件进来不该把人家关掉
+            this.showDragDrop = object.wantToOpen;
+            this.dragDropUnsupported = object.unsupported;
         },
         autoTips(object) {
             // object: {wantToOpen: true or false, kind: "...", tipLevel: "...", content: "..."}

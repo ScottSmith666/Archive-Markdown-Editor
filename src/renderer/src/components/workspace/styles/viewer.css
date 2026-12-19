@@ -16,8 +16,69 @@
 .viewer-upper {
     position: absolute;
     z-index: 10;
+    /* 这里的 14px 必须等于 Monaco 竖直滚动条宽度（editorOptions.js 里 verticalScrollbarSize 的
+       默认值 14），预览模式靠这条缝把编辑器滚动条露出来。改任何一边都要同步改另一边，
+       否则滚动条会被预览层盖住或者留出一条无意义的白缝。 */
     width: calc(100% - 14px) !important;
     height: calc(100% - 15px);
+}
+
+/* ===== 渲染区字体放大滑钮（Viewer.vue 里的 .viewer-font-scale-bar）=====
+   角块用 position:sticky 钉在滚动容器右上角：.viewer-area 在混合模式下不是 relative，
+   换成 absolute 会跟着正文一起滚走。角块自身高度为0，所以在流内不占位、不把正文往下推，
+   滑钮用 absolute 挂在它右上角（sticky 也是定位元素，可以当包含块）。
+   显隐纯 CSS：常驻半透明（0.35，一眼能找到又不抢正文），鼠标悬停/拖动/键盘聚焦时升到不透明，
+   不监听任何 JS 事件。pointer-events 只给滑钮本体、不给整条角块，
+   避免在正文顶部凭空吃掉一条点击。
+   宽度按 --viewer-upper 留的 14px 滚动条缝另算，滑钮完全落在渲染区内侧，不碰 Monaco 滚动条。
+   不写倍数数字保持简洁；尺寸一律乘 --ui-font-scale，和界面其他控件同步 */
+.viewer-font-scale-bar {
+    position: sticky;
+    top: calc(8px * var(--ui-font-scale));
+    z-index: 11;
+    height: 0;
+    pointer-events: none;
+}
+
+.viewer-font-scale-slider {
+    position: absolute;
+    top: 0;
+    right: calc(12px * var(--ui-font-scale));
+    box-sizing: border-box;
+    width: calc(120px * var(--ui-font-scale));
+    height: calc(18px * var(--ui-font-scale));
+    margin: 0;
+    padding: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    opacity: 0.35;
+    transition: opacity 0.18s ease;
+    pointer-events: auto;
+}
+
+.viewer-font-scale-slider:hover,
+.viewer-font-scale-slider:active,
+.viewer-font-scale-slider:focus-visible {
+    opacity: 1;
+}
+
+.viewer-font-scale-slider::-webkit-slider-runnable-track {
+    height: calc(3px * var(--ui-font-scale));
+    border-radius: 2px;
+    background: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.3);
+}
+
+.viewer-font-scale-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: calc(12px * var(--ui-font-scale));
+    height: calc(12px * var(--ui-font-scale));
+    margin-top: calc(-4.5px * var(--ui-font-scale));
+    border: none;
+    border-radius: 50%;
+    background: var(--main-color);
 }
 
 /* 去除针对所有带 tabindex 的元素或 input的外框或阴影 */
@@ -37,7 +98,10 @@ button:focus {
     box-shadow: 0 12px 32px rgba(0, 0, 0, .1), 0 2px 6px rgba(0, 0, 0, .08);
     border: 1px solid transparent;
     border-radius: 8px;
-    width: 200px;
+    /* 右键菜单是 AME 自己的界面，不是 Markdown 渲染产物，跟着「界面字体放大倍数」放大；
+       这里挂的基准字号会被 .vc-menu-element p 的 0.8em 继承，所以那条 em 不用再乘倍数 */
+    font-size: calc(1rem * var(--ui-font-scale));
+    width: calc(200px * var(--ui-font-scale));
     background-color: white;
     transition: opacity 0.2s;
     position: fixed;
@@ -47,7 +111,7 @@ button:focus {
 
 .vc-menu-element p {
     /*width: 100%;*/
-    height: 30px;
+    height: calc(30px * var(--ui-font-scale));
     display: flex;
     align-items: center;
     /*margin-left: 16px;*/
@@ -66,12 +130,18 @@ button:focus {
 
 .custom-toc {
     position: fixed;
-    right: 20px;
-    top: 100px;
-    width: 250px;
+    right: calc(20px * var(--ui-font-scale));
+    top: calc(100px * var(--ui-font-scale));
+    /* 目录面板同样是界面，跟着倍数走（放在 Viewer.vue 里的 #viewer-content 规则不参与放大） */
+    font-size: calc(1rem * var(--ui-font-scale));
+    width: calc(250px * var(--ui-font-scale));
+    /* 浮层是按视口右边定位的，宽度再跟着 250px 定死，窄窗口下会盖掉大半正文，
+       这里先按视口封一道上限（够不够宽、要不要出现由 Viewer.vue 决定） */
+    box-sizing: border-box;
+    max-width: min(calc(250px * var(--ui-font-scale)), 40vw);
     max-height: 70vh;
     overflow-y: auto;
-    padding: 20px;
+    padding: calc(20px * var(--ui-font-scale));
     background: rgba(255, 255, 255, 0.8);
     backdrop-filter: blur(10px); /* 磨砂效果 */
     border: 1px solid #eee;
@@ -84,21 +154,21 @@ button:focus {
     display: flex;
     flex-direction: row;
     align-items: center;
-    margin-bottom: 10px;
+    margin-bottom: calc(10px * var(--ui-font-scale));
     user-select: none;
 }
 
 .toc-title {
     color: #6a6a6a;
     font-weight: bold;
-    font-size: 1.2rem;
+    font-size: calc(1.2rem * var(--ui-font-scale));
 }
 
 .toc-title-block {
     background-color: var(--main-color);
-    width: 4px;
-    height: 1rem;
-    margin-right: 4px;
+    width: calc(4px * var(--ui-font-scale));
+    height: calc(1rem * var(--ui-font-scale));
+    margin-right: calc(4px * var(--ui-font-scale));
 }
 
 /* Transition animation */

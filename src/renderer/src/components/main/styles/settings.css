@@ -6,12 +6,22 @@
     align-items: center;
     width: 100%;
     user-select: none;
-    height: calc(100vh - 36px - 31px);
+    /* 36px（标签栏）+ 30px（顶栏）+ 1px（顶栏下边框）都是会随倍数放大的界面高度，
+       扣减项整体乘倍数，设置页才不会被下面的状态条压住 */
+    height: calc(100vh - (36px + 30px) * var(--ui-font-scale) - 1px);
+    font-size: calc(1rem * var(--ui-font-scale));
     overflow-y: scroll;
 }
 
 .settings {
     width: 70%;
+    /* 只封顶不放大：≤1285px 宽时仍然是 70%（与改动前完全一致），
+       带鱼屏下不再让设置行拉成空色带（实测 2560 视口：行 1782px，内容列只有 170px） */
+    max-width: calc(900px * var(--ui-font-scale));
+    /* 窄窗口（鸿蒙小窗/分屏）下 70% 会窄到放不下「说明文字 + 下拉框」，给个下限；
+       下限本身用 min() 包一层，保证窗口再窄也不会顶破屏幕 */
+    min-width: min(calc(560px * var(--ui-font-scale)), calc(100% - 32px));
+    box-sizing: border-box;
 }
 
 .title1 {
@@ -21,8 +31,8 @@
 }
 
 .title1-block {
-    height: 2rem;
-    width: 8px;
+    height: calc(2rem * var(--ui-font-scale));
+    width: calc(8px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
@@ -33,13 +43,13 @@
 }
 
 .title2-block {
-    height: 1.5rem;
-    width: 6px;
+    height: calc(1.5rem * var(--ui-font-scale));
+    width: calc(6px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
 .wrapper-info {
-    padding: 1rem;
+    padding: calc(1rem * var(--ui-font-scale));
     border-radius: 12px 12px 12px 12px;
     display: flex;
     flex-direction: row;
@@ -91,10 +101,10 @@
 }
 
 .tab-icon {
-    width: 24px;
-    height: 24px;
+    width: calc(24px * var(--ui-font-scale));
+    height: calc(24px * var(--ui-font-scale));
     line-height: 1;
-    margin-right: 5px;
+    margin-right: calc(5px * var(--ui-font-scale));
 }
 
 .settings-description {
@@ -104,17 +114,27 @@
 .settings-content {
     display: flex;
     flex-direction: column;
-    padding: 10px;
+    padding: calc(10px * var(--ui-font-scale));
+    /* 让内容列吃掉设置行的剩余宽度（原来图标+内容列按内容取宽，右边整段是空的色带）。
+       min-width:0 是必需的，否则内容列不会收缩，窄窗口下会把下拉框顶出去 */
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 下拉框/数字输入框在模板里带 inline 的 flex:1 + min-width:150px，
+   内容列放开后会一路拉长到几百 px，这里补一个上限把它们收回来 */
+.settings-content .input {
+    max-width: calc(260px * var(--ui-font-scale));
 }
 
 .input {
-    padding: 5px 7px;
+    padding: calc(5px * var(--ui-font-scale)) calc(7px * var(--ui-font-scale));
     /*border: 1px solid #ccc;*/
     border: none;
     border-radius: 5px; /* 圆角 */
     outline: none; /* 去掉点击时的蓝色外框 */
     transition: all 0.3s ease; /* 过渡动画 */
-    font-size: 14px;
+    font-size: calc(14px * var(--ui-font-scale));
 }
 
 /* 焦点状态：变蓝色边框并加点发光阴影 */

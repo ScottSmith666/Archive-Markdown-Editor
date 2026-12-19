@@ -22,6 +22,9 @@ const settingsManStore = useSettingsManStore();
  * "github-dark" || "one-dark-pro" || "monokai-pro" <- 前面这11个均为内置，后面的选项为自定义
  * 设置主题色：ame_theme_color: <string>，初始化默认为"#42b983"
  * 设置主题模式：ame_theme_mode: <string>，"light" || "dark", 初始化默认为"light"
+ * -----外观-----
+ * 界面字体放大倍数：ui_font_scale: <number>，1~3，支持1.5这样的小数倍，初始化默认为1
+ * 除编辑区（Monaco）与渲染区（viewer主题）外的界面字体与配套的间距、尺寸按该倍数放大，取值变化即时生效
  * -----编辑器-----
  * 编辑区Tab缩进长度：editor_tab_size: <number>，初始化默认为4
  * 编辑区字体大小：editor_font_size: <number>，初始化默认为14
@@ -66,6 +69,13 @@ const ame_editor_theme = computed({
     get: () => settingsManStore.userSettings.ame_editor_theme,
     set: (newValue) => {
         settingsManStore.changeUserSettings(['ame_editor_theme', newValue]);
+    }
+});
+
+const ui_font_scale = computed({
+    get: () => settingsManStore.userSettings.ui_font_scale,
+    set: (newValue) => {
+        settingsManStore.changeUserSettings(['ui_font_scale', newValue]);
     }
 });
 
@@ -152,14 +162,14 @@ const render_mode = computed({
         <div class="settings">
             <div class="title1">
                 <div class="title1-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h1>
                     {{ i18nStore.langPackage[settingsManStore.lang].settings.title }}
                 </h1>
             </div>
 
             <div class="wrapper-info fonts-info info-border info-bg">
-                <svg style="width: 36px; height: 36px;" t="1661061891516" class="icon"
+                <svg style="width: calc(36px * var(--ui-font-scale)); height: calc(36px * var(--ui-font-scale));" t="1661061891516" class="icon"
                      viewBox="0 0 1024 1024"
                      version="1.1"
                      xmlns="http://www.w3.org/2000/svg"
@@ -172,14 +182,14 @@ const render_mode = computed({
                         d="M512 352m-53.333333 0a53.333333 53.333333 0 1 0 106.666666 0 53.333333 53.333333 0 1 0-106.666666 0Z"
                         fill="#FFFFFF" p-id="2384"></path>
                 </svg>
-                <div id="info-donate-explain" style="margin-left: 5px;">
+                <div id="info-donate-explain" style="margin-left: calc(5px * var(--ui-font-scale));">
                     {{ i18nStore.langPackage[settingsManStore.lang].settings.attention }}
                 </div>
             </div>
 
             <div class="title2">
                 <div class="title2-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h2>{{ i18nStore.langPackage[settingsManStore.lang].settings.theme.mainCaption }}</h2>
             </div>
 
@@ -234,8 +244,8 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.theme.subCaptions.viewerThemes }}</div>
-                    <div style="height: 10px;"></div>
-                    <select class="input" style="flex: 1; min-width: 150px;" v-model="ame_viewer_theme">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));" v-model="ame_viewer_theme">
                         <option value="default">default</option>
 <!--                        <option value="red">red</option>-->
 <!--                        <option value="orange">orange</option>-->
@@ -247,7 +257,7 @@ const render_mode = computed({
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -261,8 +271,8 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.theme.subCaptions.editorThemes }}</div>
-                    <div style="height: 10px;"></div>
-                    <select class="input" style="flex: 1; min-width: 150px;" v-model="ame_editor_theme">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));" v-model="ame_editor_theme">
                         <option value="vs">vs</option>
                         <option value="atom-light">atom-light</option>
                         <option value="github-light">github-light</option>
@@ -277,7 +287,7 @@ const render_mode = computed({
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
 <!--            <div class="confirm-dialog-confirm-button" style="width: 200px;" @click="tabManStore.addTabPage(-->
 <!--                {-->
@@ -291,7 +301,31 @@ const render_mode = computed({
 
             <div class="title2">
                 <div class="title2-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
+                <h2>{{ i18nStore.langPackage[settingsManStore.lang].settings.appearance.mainCaption }}</h2>
+            </div>
+
+            <div class="settings-item">
+                <div class="settings-icon">
+                    <svg t="1775365018449" class="icon tab-icon" viewBox="0 0 1024 1024" version="1.1"
+                         xmlns="http://www.w3.org/2000/svg" p-id="11404" width="200" height="200">
+                        <path
+                            d="M793.6 430.08h-56.32c-10.24 0-15.36-5.12-20.48-10.24s-5.12-20.48 5.12-25.6l40.96-40.96c5.12-5.12 10.24-15.36 10.24-20.48 0-10.24-5.12-15.36-10.24-20.48l-51.2-51.2c-10.24-10.24-35.84-10.24-46.08 0l-40.96 40.96c-10.24 5.12-15.36 5.12-20.48 5.12s-10.24-5.12-15.36-5.12c-5.12-5.12-5.12-10.24-5.12-15.36v-61.44c0-20.48-15.36-30.72-30.72-30.72h-71.68c-20.48 0-30.72 15.36-30.72 30.72v56.32c0 15.36-10.24 20.48-20.48 20.48-5.12 0-10.24 0-15.36-5.12l-46.08-40.96c-10.24-10.24-35.84-10.24-46.08 0l-51.2 51.2c-5.12 5.12-10.24 15.36-10.24 20.48 0 10.24 5.12 15.36 10.24 20.48l40.96 40.96c5.12 5.12 10.24 15.36 5.12 25.6s-10.24 10.24-20.48 10.24h-56.32c-20.48 0-30.72 15.36-30.72 30.72v71.68c0 20.48 15.36 30.72 30.72 30.72h56.32c10.24 0 15.36 5.12 20.48 10.24 5.12 10.24 5.12 20.48-5.12 25.6l-40.96 40.96c-5.12 5.12-10.24 15.36-10.24 20.48 0 10.24 5.12 15.36 10.24 20.48l51.2 51.2c10.24 10.24 35.84 10.24 46.08 0l40.96-40.96c5.12-5.12 10.24-5.12 15.36-5.12 10.24 0 20.48 10.24 20.48 20.48V768c0 20.48 15.36 30.72 30.72 30.72h71.68c20.48 0 30.72-15.36 30.72-30.72v-51.2c0-15.36 10.24-20.48 20.48-20.48 5.12 0 10.24 0 15.36 5.12l40.96 40.96c10.24 10.24 35.84 10.24 46.08 0l51.2-51.2c5.12-5.12 10.24-15.36 10.24-20.48 0-10.24-5.12-15.36-10.24-20.48l-35.84-40.96c-5.12-5.12-10.24-15.36-5.12-25.6s10.24-10.24 20.48-10.24h56.32c20.48 0 30.72-15.36 30.72-30.72v-71.68c5.12-25.6-10.24-40.96-25.6-40.96z m-199.68 71.68c0 40.96-35.84 81.92-81.92 81.92-40.96 0-81.92-35.84-81.92-81.92 0-40.96 35.84-81.92 81.92-81.92 46.08 0 81.92 35.84 81.92 81.92z"
+                            p-id="11405" data-spm-anchor-id="a313x.search_index.0.i9.75d53a81ELi9GL"
+                            class="selected" fill="#42b883"></path>
+                    </svg>
+                </div>
+                <div class="settings-content">
+                    <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.appearance.subCaptions.uiFontScale }}</div>
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <input v-model="ui_font_scale" class="input" type="number" min="1" max="3" step="0.5" />
+                </div>
+            </div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
+
+            <div class="title2">
+                <div class="title2-block"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h2>{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.mainCaption }}</h2>
             </div>
 
@@ -307,11 +341,11 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.fontSize }}</div>
-                    <div style="height: 10px;"></div>
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
                     <input v-model="editor_font_size" class="input" type="number" min="10" max="100" />
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -325,8 +359,8 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.tabSize }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="editor_tab_size" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="editor_tab_size" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="2">2</option>
                         <option value="3">3</option>
                         <option value="4">4</option>
@@ -334,7 +368,7 @@ const render_mode = computed({
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -348,14 +382,14 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.lineNum.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="enable_line_num" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="enable_line_num" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="on">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.lineNum.options.enable }}</option>
                         <option value="off">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.lineNum.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -369,14 +403,14 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeFold.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="enable_code_fold" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="enable_code_fold" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="1">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeFold.options.enable }}</option>
                         <option value="0">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeFold.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -390,14 +424,14 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoWrap.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="enable_auto_wrap_line" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="enable_auto_wrap_line" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="on">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoWrap.options.enable }}</option>
                         <option value="off">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoWrap.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -411,14 +445,14 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoClosure.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="enable_auto_closure" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="enable_auto_closure" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="always">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoClosure.options.enable }}</option>
                         <option value="never">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.autoClosure.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -432,15 +466,15 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.verticalScrollbarStatus.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="display_vertical_scrollbar" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="display_vertical_scrollbar" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="visible">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.verticalScrollbarStatus.options.always }}</option>
                         <option value="auto">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.verticalScrollbarStatus.options.untilMouseIn }}</option>
                         <option value="hidden">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.verticalScrollbarStatus.options.hidden }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -454,15 +488,15 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.horizonalScrollbarStatus.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="display_horizon_scrollbar" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="display_horizon_scrollbar" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="visible">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.horizonalScrollbarStatus.options.always }}</option>
                         <option value="auto">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.horizonalScrollbarStatus.options.untilMouseIn }}</option>
                         <option value="hidden">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.horizonalScrollbarStatus.options.hidden }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -476,14 +510,14 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeScale.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="display_code_scale" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="display_code_scale" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="1">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeScale.options.enable }}</option>
                         <option value="0">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.codeScale.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="settings-item">
                 <div class="settings-icon">
@@ -497,18 +531,18 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.editorAnimation.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="display_editor_animation" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="display_editor_animation" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="1">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.editorAnimation.options.enable }}</option>
                         <option value="0">{{ i18nStore.langPackage[settingsManStore.lang].settings.editor.subCaptions.editorAnimation.options.disable }}</option>
                     </select>
                 </div>
             </div>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="title2">
                 <div class="title2-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h2>{{ i18nStore.langPackage[settingsManStore.lang].settings.render.mainCaption }}</h2>
             </div>
             <div class="settings-item">
@@ -523,16 +557,16 @@ const render_mode = computed({
                 </div>
                 <div class="settings-content">
                     <div class="settings-description">{{ i18nStore.langPackage[settingsManStore.lang].settings.render.subCaptions.renderMode.title }}</div>
-                    <div style="height: 10px;"></div>
-                    <select v-model="render_mode" class="input" style="flex: 1; min-width: 150px;">
+                    <div style="height: calc(10px * var(--ui-font-scale));"></div>
+                    <select v-model="render_mode" class="input" style="flex: 1; min-width: calc(150px * var(--ui-font-scale));">
                         <option value="performance">{{ i18nStore.langPackage[settingsManStore.lang].settings.render.subCaptions.renderMode.options.performance }}</option>
                         <option value="quality">{{ i18nStore.langPackage[settingsManStore.lang].settings.render.subCaptions.renderMode.options.quality }}</option>
                     </select>
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
-            <div v-if="!showResetConfirm" class="confirm-dialog-confirm-button fonts" style="width: 70px;"
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
+            <div v-if="!showResetConfirm" class="confirm-dialog-confirm-button fonts" style="width: calc(70px * var(--ui-font-scale));"
                  @click="showResetConfirm = true;">
                 {{ i18nStore.langPackage[settingsManStore.lang].settings.resetButton }}
             </div>
@@ -547,7 +581,7 @@ const render_mode = computed({
                     {{ i18nStore.langPackage[settingsManStore.lang].settings.confirmReset.no }}
                 </div>
             </div>
-            <div style="height: 40px;"></div>
+            <div style="height: calc(40px * var(--ui-font-scale));"></div>
         </div>
     </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup>
-import {onMounted} from "vue";
+import {nextTick, onMounted, ref} from "vue";
 import {useSettingsManStore} from "../../store/settings-man";
 import {useFileManStore} from "../../store/file-man";
 import {useAmeLifecycleManStore} from "../../store/ame-lifecycle-man";
@@ -21,6 +21,33 @@ const fileManStore = useFileManStore();
 const closeCurrentPage = () => {
     let currentPage = tabManStore.tabList.get(tabManStore.currentOpenedPageId);
     tabManStore.closeTabPage({'pageId': tabManStore.currentOpenedPageId, 'model': currentPage.get('monacoEditorModel')});
+};
+
+// 「帮助文档」子菜单的开向：默认贴着父菜单右沿向外开，一旦顶到视口右沿就整份翻到左边开。
+// 开向只能量出来再定：菜单项是 max-content 取宽，父菜单离视口右沿还剩多少，
+// 同时受「界面字体放大倍数」和当前语言文案长度影响，CSS 断点猜不准
+// （实测 2 倍 + 900px 宽窗口子菜单会顶出右沿 296px，3 倍 + 1280px 宽窗口顶出 511px）
+const helpDocsSubMenuOpenLeft = ref(false);
+
+const helpDocsMenuClick = async () => {
+    mainMenuManStore.helpDocsMenuClick();
+    if (!mainMenuManStore.helpDocsMenuStyleStatus) {
+        return;
+    }
+    await nextTick();
+    const flyout = document.getElementById("help-docs-expand");
+    const subMenuItem = document.getElementById("help-docs");
+    if (!flyout || !subMenuItem) {
+        return;
+    }
+    // 拿子菜单项自己的框当基准（它就是子菜单的定位父级），宽度取子菜单的实测值。
+    // 故意不看子菜单自己的框：它此刻还带着 slide-fade 的 translateX(10px)，量出来偏外 10px
+    const itemBox = subMenuItem.getBoundingClientRect();
+    const flyoutWidth = flyout.getBoundingClientRect().width;
+    // 两边都会溢出时（极端倍数 + 窄窗口，父菜单本身都已经顶出视口）就选溢出少的那一边
+    const overflowRight = Math.max(0, itemBox.right + flyoutWidth - window.innerWidth);
+    const overflowLeft = Math.max(0, itemBox.left - flyoutWidth);
+    helpDocsSubMenuOpenLeft.value = overflowLeft < overflowRight;
 };
 
 const openOfficialWebsite = () => {
@@ -103,6 +130,7 @@ onMounted(() => {
 
 <template>
     <div class="keep-head nav" id="nav">
+        <div class="nav-inner">
         <div class="nav-ico-position">
             <div class="nav-ico-wrap">
                 <svg class="icon nav-ico" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
@@ -137,7 +165,7 @@ onMounted(() => {
                         {{ i18nStore.langPackage[settingsManStore.lang].menuBar.file.mainCaption }}
                     </div>
                     <Transition name="slide-fade">
-                        <div id="file-expand" class="upper menu" style="margin-left: -10px;"
+                        <div id="file-expand" class="upper menu"
                              v-if="mainMenuManStore.fileMenuStyleStatus">
                             <div class="menu-element" id="main-menu-new"
                                  @click="tabManStore.addTabPage(
@@ -181,17 +209,27 @@ onMounted(() => {
                             <div class="menu-element" id="app-quit" @click="ameLifecycleManStore.quitApp()">
                                 <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.file.subCaptions.exitAME }}</p>
                             </div>
+                            <template v-if="tabManStore.tabList.get(tabManStore.currentOpenedPageId)
+                                ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
+                                : false">
+                                <div class="menu-element" id="main-menu-file-properties"
+                                     @click="fileManStore.showFilePropertiesAction(); mainMenuManStore.mainManuAllHide();">
+                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.file.subCaptions.fileProperties }}</p>
+                                </div>
+                            </template>
                         </div>
                     </Transition>
+                </div>
 
-                    <div class="main-menu-separator"></div>
+                <div class="main-menu-separator"></div>
 
+                <div class="bar-menu-element lower">
                     <div id="edit" class="bar-menu-element-txt fonts"
                          @click="mainMenuManStore.mainManuClick('edit')">
                         {{ i18nStore.langPackage[settingsManStore.lang].menuBar.edit.mainCaption }}
                     </div>
                     <Transition name="slide-fade">
-                        <div id="edit-expand" class="upper menu" style="margin-left: calc(1 * (25px + 15px));"
+                        <div id="edit-expand" class="upper menu"
                              v-if="mainMenuManStore.editMenuStyleStatus">
                             <div class="menu-element" id="settings"
                                  @click="tabManStore.addTabPage(
@@ -200,19 +238,30 @@ onMounted(() => {
                                  mainMenuManStore.mainManuAllHide();">
                                 <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.edit.subCaptions.settings }}</p>
                             </div>
+                            <template v-if="tabManStore.tabList.get(tabManStore.currentOpenedPageId)
+                                ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
+                                : false">
+                                <div class="menu-element" id="edit-menu-find"
+                                     @click="settingsManStore.showEditorFindWidget(); mainMenuManStore.mainManuAllHide();">
+                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.edit.subCaptions.find }}</p>
+                                </div>
+                            </template>
                         </div>
                     </Transition>
+                </div>
 
-                    <template v-if="tabManStore.tabList.get(tabManStore.currentOpenedPageId)
-                        ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
-                        : false">
-                        <div class="main-menu-separator"></div>
-                        <div id="view" class="bar-menu-element-txt fonts"
+                <template v-if="tabManStore.tabList.get(tabManStore.currentOpenedPageId)
+                    ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
+                    : false">
+                    <div class="main-menu-separator"></div>
+
+                    <div class="bar-menu-element lower">
+                    <div id="view" class="bar-menu-element-txt fonts"
                              @click="mainMenuManStore.mainManuClick('view')">
                             {{ i18nStore.langPackage[settingsManStore.lang].menuBar.view.mainCaption }}
                         </div>
                         <Transition name="slide-fade">
-                            <div id="view-expand" class="upper menu" style="margin-left: calc(2 * (25px + 18px));"
+                            <div id="view-expand" class="upper menu"
                                  v-if="mainMenuManStore.viewMenuStyleStatus">
                                 <div class="menu-element" id="preview-mode"
                                      @click="settingsManStore.changeEditorMode('preview'); mainMenuManStore.mainManuAllHide();">
@@ -228,18 +277,18 @@ onMounted(() => {
                                 </div>
                             </div>
                         </Transition>
-                    </template>
+                    </div>
+                </template>
 
-                        <div class="main-menu-separator"></div>
-                        <div id="tool" class="bar-menu-element-txt fonts"
+                <div class="main-menu-separator"></div>
+
+                <div class="bar-menu-element lower">
+                    <div id="tool" class="bar-menu-element-txt fonts"
                              @click="mainMenuManStore.mainManuClick('tool')">
                             {{ i18nStore.langPackage[settingsManStore.lang].menuBar.tools.mainCaption }}
                         </div>
                         <Transition name="slide-fade">
-                            <div id="view-expand" class="upper menu"
-                                 :style="`margin-left: calc((3 - ${(tabManStore.tabList.get(tabManStore.currentOpenedPageId)
-                                    ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
-                                    : false) ? 0 : 1}) * (25px + 18px));`"
+                            <div id="tool-expand" class="upper menu"
                                  v-if="mainMenuManStore.toolMenuStyleStatus">
                                 <div class="menu-element" id="mdz-media-man"
                                      @click="tabManStore.addTabPage(
@@ -283,17 +332,16 @@ onMounted(() => {
 <!--                                </div>-->
                             </div>
                         </Transition>
+                    </div>
 
-                    <div class="main-menu-separator"></div>
+                <div class="main-menu-separator"></div>
 
+                <div class="bar-menu-element lower">
                     <div id="help" class="bar-menu-element-txt fonts" @click="mainMenuManStore.mainManuClick('help')">
                         {{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.mainCaption }}
                     </div>
                     <Transition name="slide-fade">
                         <div id="help-expand" class="upper menu"
-                             :style="`margin-left: calc((4 - ${(tabManStore.tabList.get(tabManStore.currentOpenedPageId)
-                                ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
-                                : false) ? 0 : 1}) * (25px + 18px));`"
                              v-if="mainMenuManStore.helpMenuStyleStatus">
                             <div class="menu-element"
                                  @click="tabManStore.addTabPage({'pageType': 'welcome',
@@ -306,29 +354,42 @@ onMounted(() => {
                                  'docName': `about${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
                                 <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.about }}</p>
                             </div>
-                            <div class="menu-element" id="usage"
-                                 @click="tabManStore.addTabPage({'pageType': 'document',
-                                 'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.usage, 'isExistFile': false,
-                                 'docName': `usage${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
-                                <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.usage }}</p>
-                            </div>
-                            <div class="menu-element" id="syntax"
-                                 @click="tabManStore.addTabPage({'pageType': 'document',
-                                 'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.syntax, 'isExistFile': false,
-                                 'docName': `syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
-                                <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.syntax }}</p>
-                            </div>
-                            <div class="menu-element" id="latex-syntax"
-                                 @click="tabManStore.addTabPage({'pageType': 'document',
-                                 'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.latexSyntax, 'isExistFile': false,
-                                 'docName': `latex-syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
-                                <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.latexSyntax }}</p>
-                            </div>
-                            <div class="menu-element" id="mermaid-syntax"
-                                 @click="tabManStore.addTabPage({'pageType': 'document',
-                                 'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.mermaidSyntax, 'isExistFile': false,
-                                 'docName': `mermaid-syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
-                                <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.mermaidSyntax }}</p>
+                            <div class="sub-menu-parent">
+                                <div class="menu-element sub-menu-item" id="help-docs"
+                                     @click="helpDocsMenuClick()">
+                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.helpDocs }}</p>
+                                    <span class="sub-menu-arrow">&#8250;</span>
+                                </div>
+                                <Transition name="slide-fade">
+                                    <div id="help-docs-expand" class="menu sub-menu-expand"
+                                         :class="{ 'sub-menu-expand-left': helpDocsSubMenuOpenLeft }"
+                                         v-if="mainMenuManStore.helpDocsMenuStyleStatus">
+                                        <div class="menu-element" id="usage"
+                                         @click="tabManStore.addTabPage({'pageType': 'document',
+                                         'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.usage, 'isExistFile': false,
+                                         'docName': `usage${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
+                                        <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.usage }}</p>
+                                    </div>
+                                    <div class="menu-element" id="syntax"
+                                         @click="tabManStore.addTabPage({'pageType': 'document',
+                                         'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.syntax, 'isExistFile': false,
+                                         'docName': `syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
+                                        <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.syntax }}</p>
+                                    </div>
+                                    <div class="menu-element" id="latex-syntax"
+                                         @click="tabManStore.addTabPage({'pageType': 'document',
+                                         'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.latexSyntax, 'isExistFile': false,
+                                         'docName': `latex-syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
+                                        <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.latexSyntax }}</p>
+                                    </div>
+                                    <div class="menu-element" id="mermaid-syntax"
+                                         @click="tabManStore.addTabPage({'pageType': 'document',
+                                         'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.mermaidSyntax, 'isExistFile': false,
+                                         'docName': `mermaid-syntax${settingsManStore.lang === 'zh-CN' ? '' : '-' + settingsManStore.lang}`}); mainMenuManStore.mainManuAllHide();">
+                                        <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.help.subCaptions.mermaidSyntax }}</p>
+                                    </div>
+                                    </div>
+                                </Transition>
                             </div>
                             <div class="menu-element" id="donate"
                                  @click="ameLifecycleManStore.toggleModal({'wantToOpen': true, 'kind': 'donate'}); mainMenuManStore.mainManuAllHide();">
@@ -347,14 +408,15 @@ onMounted(() => {
                         ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
                         : false">
             <div class="preview" @click="settingsManStore.changeEditorMode('preview');">
-                <svg style="width: 30px; height: 19px;" t="1784782063682" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="7462" width="200" height="200"><path d="M810.666667 128H213.333333a85.333333 85.333333 0 0 0-85.333333 85.333333v597.333334a85.333333 85.333333 0 0 0 85.333333 85.333333h597.333334c46.933333 0 85.333333-38.4 85.333333-85.333333V213.333333a85.333333 85.333333 0 0 0-85.333333-85.333333z m0 682.666667H213.333333V298.666667h597.333334v512z m-234.666667-256c0 35.413333-28.586667 64-64 64s-64-28.586667-64-64 28.586667-64 64-64 64 28.586667 64 64zM512 384c-116.48 0-215.893333 70.826667-256 170.666667 40.106667 99.84 139.52 170.666667 256 170.666666s215.893333-70.826667 256-170.666666c-40.106667-99.84-139.52-170.666667-256-170.666667z m0 277.333333a106.666667 106.666667 0 0 1 0-213.333333 106.666667 106.666667 0 0 1 0 213.333333z" p-id="7463" data-spm-anchor-id="a313x.search_index.0.i3.4bf33a815TC9fn" class="selected" fill="#707070"></path></svg>
+                <svg style="width: calc(30px * var(--ui-font-scale)); height: calc(19px * var(--ui-font-scale));" t="1784782063682" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="7462" width="200" height="200"><path d="M810.666667 128H213.333333a85.333333 85.333333 0 0 0-85.333333 85.333333v597.333334a85.333333 85.333333 0 0 0 85.333333 85.333333h597.333334c46.933333 0 85.333333-38.4 85.333333-85.333333V213.333333a85.333333 85.333333 0 0 0-85.333333-85.333333z m0 682.666667H213.333333V298.666667h597.333334v512z m-234.666667-256c0 35.413333-28.586667 64-64 64s-64-28.586667-64-64 28.586667-64 64-64 64 28.586667 64 64zM512 384c-116.48 0-215.893333 70.826667-256 170.666667 40.106667 99.84 139.52 170.666667 256 170.666666s215.893333-70.826667 256-170.666666c-40.106667-99.84-139.52-170.666667-256-170.666667z m0 277.333333a106.666667 106.666667 0 0 1 0-213.333333 106.666667 106.666667 0 0 1 0 213.333333z" p-id="7463" data-spm-anchor-id="a313x.search_index.0.i3.4bf33a815TC9fn" class="selected" fill="#707070"></path></svg>
             </div>
             <div class="edit" @click="settingsManStore.changeEditorMode('edit');">
-                <svg style="width: 30px; height: 19px;" t="1784781999914" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5590" width="200" height="200"><path d="M768 160l-32 0L736 128c0-19.2-12.8-32-32-32s-32 12.8-32 32l0 32-128 0L544 128c0-19.2-12.8-32-32-32s-32 12.8-32 32l0 32-128 0L352 128c0-19.2-12.8-32-32-32S288 108.8 288 128l0 32L256 160C220.8 160 192 188.8 192 224l0 640c0 35.2 28.8 64 64 64l512 0c35.2 0 64-28.8 64-64L832 224C832 188.8 803.2 160 768 160zM768 864 256 864 256 224l512 0L768 864z" p-id="5591" fill="#8a8a8a"></path><path d="M672 352 352 352c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 352 672 352z" p-id="5592" fill="#8a8a8a"></path><path d="M672 512 352 512c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 512 672 512z" p-id="5593" fill="#8a8a8a"></path><path d="M672 672 352 672c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 672 672 672z" p-id="5594" fill="#8a8a8a"></path></svg>
+                <svg style="width: calc(30px * var(--ui-font-scale)); height: calc(19px * var(--ui-font-scale));" t="1784781999914" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5590" width="200" height="200"><path d="M768 160l-32 0L736 128c0-19.2-12.8-32-32-32s-32 12.8-32 32l0 32-128 0L544 128c0-19.2-12.8-32-32-32s-32 12.8-32 32l0 32-128 0L352 128c0-19.2-12.8-32-32-32S288 108.8 288 128l0 32L256 160C220.8 160 192 188.8 192 224l0 640c0 35.2 28.8 64 64 64l512 0c35.2 0 64-28.8 64-64L832 224C832 188.8 803.2 160 768 160zM768 864 256 864 256 224l512 0L768 864z" p-id="5591" fill="#8a8a8a"></path><path d="M672 352 352 352c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 352 672 352z" p-id="5592" fill="#8a8a8a"></path><path d="M672 512 352 512c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 512 672 512z" p-id="5593" fill="#8a8a8a"></path><path d="M672 672 352 672c-19.2 0-32 12.8-32 32s12.8 32 32 32l320 0c19.2 0 32-12.8 32-32S691.2 672 672 672z" p-id="5594" fill="#8a8a8a"></path></svg>
             </div>
             <div class="preview-edit" @click="settingsManStore.changeEditorMode('mix');">
-                <svg style="width: 30px; height: 19px;" t="1784782119406" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8756" width="200" height="200"><path d="M512 0C230.912 0 0 228.864 0 508.928s230.912 508.928 512 508.928 512-228.864 512-508.928S794.112 0 512 0z m0 933.376c-234.496 0-427.008-190.464-427.008-424.448S276.48 84.992 512 84.992s427.008 190.464 427.008 424.448-192.512 423.936-427.008 423.936z" p-id="8757" fill="#8a8a8a"></path><path d="M511.488 53.248v927.744L814.08 870.4l128.512-265.216V296.96L742.4 107.008 511.488 53.248z" p-id="8758" fill="#8a8a8a"></path></svg>
+                <svg style="width: calc(30px * var(--ui-font-scale)); height: calc(19px * var(--ui-font-scale));" t="1784782119406" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8756" width="200" height="200"><path d="M512 0C230.912 0 0 228.864 0 508.928s230.912 508.928 512 508.928 512-228.864 512-508.928S794.112 0 512 0z m0 933.376c-234.496 0-427.008-190.464-427.008-424.448S276.48 84.992 512 84.992s427.008 190.464 427.008 424.448-192.512 423.936-427.008 423.936z" p-id="8757" fill="#8a8a8a"></path><path d="M511.488 53.248v927.744L814.08 870.4l128.512-265.216V296.96L742.4 107.008 511.488 53.248z" p-id="8758" fill="#8a8a8a"></path></svg>
             </div>
+        </div>
         </div>
     </div>
 </template>

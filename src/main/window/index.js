@@ -8,7 +8,9 @@ import {openExternalSafe} from "../external-url";
 
 const packedRoot = path.join(process.resourcesPath, 'app.asar')
 
-export const mainWindow = (sqlite3, dbPath) => {
+// showOnReady=false：首帧就绪时不自己显示，改由启动屏流程挑时机放行
+// （见 src/main/window/splash.js 的 revealMainAfterSplash）
+export const mainWindow = (sqlite3, dbPath, showOnReady = true) => {
     const sqliteMan = new SqliteMan(sqlite3, dbPath);
     let windowProps = sqliteMan.getLastExitWhAndPos()[0];
     const main = new BrowserWindow({
@@ -41,9 +43,11 @@ export const mainWindow = (sqlite3, dbPath) => {
 
     // main.webContents.openDevTools({mode: "right"});
 
-    main.on("ready-to-show", () => {
-        main.show();
-    });
+    if (showOnReady) {
+        main.on("ready-to-show", () => {
+            main.show();
+        });
+    }
 
     main.on("close", (event) => {
         event.preventDefault();  // 拦截自动关闭

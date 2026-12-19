@@ -20,6 +20,8 @@ const WIN32_PATH_PATTERN = /(^([A-Za-z]:)(\/\S+)+)|(^([A-Za-z]:)(\\\S+)+)/;
 const TEXT_EXTS = ["md", "txt"];
 
 const isTextExt = (ext) => TEXT_EXTS.includes(ext);
+// AME认得的可打开扩展名：md/txt直接读，mdz要先解压（还可能要密码）
+const isOpenableExt = (ext) => isTextExt(ext) || ext === "mdz";
 
 const hasForbiddenChars = (fileName) => FILE_FORBIDDEN_CHARS.some((char) => fileName.includes(char));
 
@@ -41,6 +43,26 @@ const parseRouterFilePath = (router) => {
         ext: filePath.split(".").pop()
     };
 };
+
+// 「文件属性」弹窗里，新建但还没保存的文档没有对应磁盘文件，四项一律用这个占位
+const EMPTY_FILE_PROPERTY = "-";
+
+// 从 workspace 路由中取出当前打开文件的完整路径；路由里没有 filepath 参数，就说明是无标题文档
+// （与 parseRouterFilePath 同一约定：文件页的路由里 filepath 恒为最后一个参数）
+const parseRouterFullPath = (router) => (router.includes("filepath=")
+    ? router.split("&").pop().replace("filepath=", "")
+    : "");
+
+// 把 stat 出来的毫秒时间戳排成 yyyy-mm-dd hh:mm:ss
+const formatModifiedTime = (modifiedTime) => {
+    const time = new Date(modifiedTime);
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ` +
+        `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}`;
+};
+
+// 文件大小固定按 KiB 展示，不随大小换算成 MiB/GiB
+const formatFileSizeInKiB = (fileSize) => `${(fileSize / 1024).toFixed(2)} KiB`;
 
 // 往 sqlite 历史记录表里写入一条最近打开记录（记录内路径固定使用 / 分隔）
 const addRecentOpenedHistory = (dirPath, fullFileName) => window.sqliteDataManPreload.setRecentOpenedHistory(
@@ -97,6 +119,18 @@ const closeLoadingTip = () => useAmeLifecycleManStore().autoTips({
     'kind': 'loading',
     'content': ''
 });
+
+// 成功提示条
+const tipSuccess = (content) => {
+    const ameLifecycleManStore = useAmeLifecycleManStore();
+    ameLifecycleManStore.autoTips({
+        'wantToOpen': true,
+        'kind': 'tip',
+        'tipLevel': 'success',
+        'content': content,
+        'showTimeSecond': ameLifecycleManStore.tipDisplayTime
+    });
+};
 
 // 失败提示条
 const tipFail = (content) => {
@@ -190,6 +224,15 @@ export const useFileManStore = defineStore("file-man-store", {
         return {
             isListenFileChange: true,
             saveAsError: '',
+            // “文件属性”弹窗展示的四项，全部是排好版的显示字符串，无标题文档时为占位符
+            fileProperties: {
+                "fileName": EMPTY_FILE_PROPERTY,
+                "filePath": EMPTY_FILE_PROPERTY,
+                "fileSize": EMPTY_FILE_PROPERTY,
+                "modifiedTime": EMPTY_FILE_PROPERTY,
+            },
+            // 弹窗对应文件在磁盘上的真实路径；无标题文档为空串，“打开路径”“复制路径”据此判断有没有事可做
+            filePropertiesTargetPath: '',
         };
     },
     actions: {
@@ -346,6 +389,99 @@ export const useFileManStore = defineStore("file-man-store", {
         openFileFromHistoryAction(result) {
             this.openFileFromHistoryMethod(result);
         },
+
+        // 拖放进来的文件：只认 md/mdz/txt，一批里取第一个受支持的交给既有打开链路
+        // （重复打开、mdz密码、加载提示这些都由 afterChosenFile 那条路管，这里不重复造轮子）。
+        // 返回 false 表示这一批里没有AME认得的格式，由调用方决定怎么提示
+        openDroppedFilesAction(filePaths) {
+            const fileNameOf = (filePath) => filePath.split("/").pop();
+            const extOf = (filePath) => fileNameOf(filePath).split(".").pop();
+            // 没有扩展名的条目（文件夹、README这种）extOf 会退化成文件名本身，直接排除
+            const targetPath = filePaths
+                .filter((filePath) => filePath !== "" && extOf(filePath) !== fileNameOf(filePath))
+                .find((filePath) => isOpenableExt(extOf(filePath)));
+            if (targetPath === undefined) {
+                return false;
+            }
+            this.openFileFromHistoryMethod({
+                'filePath': targetPath,
+                'fileName': targetPath.split("/").pop(),
+            });
+            return true;
+        },
+
+        // 把“文件属性”弹窗里的值恢复成占位（无标题文档、以及磁盘文件已读不到时用）
+        resetFileProperties() {
+            this.fileProperties = {
+                "fileName": EMPTY_FILE_PROPERTY,
+                "filePath": EMPTY_FILE_PROPERTY,
+                "fileSize": EMPTY_FILE_PROPERTY,
+                "modifiedTime": EMPTY_FILE_PROPERTY,
+            };
+            this.filePropertiesTargetPath = '';
+        },
+
+        // 弹出“文件属性”：当前标签页是已存在文件就现读磁盘信息，是无标题文档就四项全占位。
+        // 每次点开都重新读一遍磁盘，所以“另存为”改了文件名、或文件在外部被改动过，
+        // 再打开这个弹窗看到的就是保存后的最新信息
+        async showFilePropertiesAction() {
+            const ameLifecycleManStore = useAmeLifecycleManStore();
+            const tabManStore = useTabManStore();
+
+            const currentPageInfo = tabManStore.tabList.get(tabManStore.currentOpenedPageId);
+            // 路径统一按正斜杠展示与复制，和打开/保存对话框回给渲染端的路径同一格式
+            const targetPath = (currentPageInfo.get("isExistFile")
+                ? parseRouterFullPath(currentPageInfo.get("path"))
+                : "").replaceAll("\\", "/");
+
+            ameLifecycleManStore.toggleModal({'wantToOpen': true, 'kind': 'file-properties'});
+            this.resetFileProperties();
+            if (targetPath === "") {
+                // 无标题文档：弹窗照常弹出，四项保持占位
+                return;
+            }
+
+            const result = await window.fileManPreload.getFileProperties(targetPath);
+            if (!result.success) {
+                // 文件在AME里开着的时候被外部移走或删掉了，读不到属性
+                tipFail(`${currentLang().dialog.fileProperties.statFailed}${result.message}`);
+                return;
+            }
+            this.filePropertiesTargetPath = targetPath;
+            this.fileProperties = {
+                "fileName": result.fileName,
+                "filePath": targetPath,
+                "fileSize": formatFileSizeInKiB(result.fileSize),
+                "modifiedTime": formatModifiedTime(result.modifiedTime),
+            };
+        },
+
+        // 在系统文件管理器里定位当前文件；无标题文档没有路径可打开，只提示不动作
+        async openFileDirectoryAction() {
+            if (this.filePropertiesTargetPath === '') {
+                tipInfo(currentLang().dialog.fileProperties.noPathToOpen);
+                return;
+            }
+            const result = await window.fileManPreload.openFileDirectory(this.filePropertiesTargetPath);
+            if (!result.success) {
+                tipFail(`${currentLang().dialog.fileProperties.openPathFailed}${result.message}`);
+            }
+        },
+
+        // 把当前文件所在路径写进剪贴板；复制失败提示里带上错误名，便于区分是权限还是环境问题
+        async copyFilePathAction() {
+            if (this.filePropertiesTargetPath === '') {
+                tipInfo(currentLang().dialog.fileProperties.noPathToOpen);
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(this.filePropertiesTargetPath);
+                tipSuccess(currentLang().dialog.fileProperties.copySuccess);
+            } catch (err) {
+                tipFail(`${currentLang().dialog.fileProperties.copyFailed}${err.name}`);
+            }
+        },
+
 
         // 保存文件
         async directSaveAction(data = []) {

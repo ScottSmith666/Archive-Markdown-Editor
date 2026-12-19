@@ -5,7 +5,10 @@
     flex-direction: row;
     width: 100%;
     background-color: white;
-    font-size: 0.75rem;
+    /* 标签栏自己的基准字号，同时是这一栏里所有文字（含 .scroll-left-right 箭头）的基准，
+       随「界面字体放大倍数」缩放；.tab / .tab-activated 的高度与自身 padding 同口径放大，
+       合计高度 36px 与 workspace-page.css 里 calc(100vh - 36px - ...) 扣掉的量保持一致 */
+    font-size: calc(0.75rem * var(--ui-font-scale));
     user-select: none;
     /* Chrome, Safari, Edge (基于 Chromium) */
 
@@ -21,11 +24,13 @@
 }
 
 .tab {
-    padding-left: 20px;
-    padding-right: 20px;
-    padding-top: 3px;
-    padding-bottom: 3px;
-    height: 30px;
+    /* 左右 padding 和上下一样要乘倍数：只乘上下时，3 倍下 36px 的标签文字
+       两侧仍然只有 20px，图标和叉号被挤到一起（实测页签内边距左右 20 / 上下 9） */
+    padding-left: calc(20px * var(--ui-font-scale));
+    padding-right: calc(20px * var(--ui-font-scale));
+    padding-top: calc(3px * var(--ui-font-scale));
+    padding-bottom: calc(3px * var(--ui-font-scale));
+    height: calc(30px * var(--ui-font-scale));
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -43,11 +48,13 @@
 }
 
 .tab-activated {
-    border-bottom: 3px solid var(--main-color);
+    /* 选中态的下划线要跟着倍数走：.tab-activated 的高度比 .tab 少 3px，正好由这条下划线补齐，
+       下划线不放大时 3 倍下选中页签会比隔壁短 6px、下划线浮在栏中间 */
+    border-bottom: calc(3px * var(--ui-font-scale)) solid var(--main-color);
     font-weight: bold;
     color: var(--main-color);
     cursor: pointer;
-    height: 27px;
+    height: calc(27px * var(--ui-font-scale));
 }
 
 .tab-activated:hover {
@@ -56,25 +63,37 @@
 }
 
 .tab-icon {
-    width: 24px;
-    height: 24px;
+    width: calc(24px * var(--ui-font-scale));
+    height: calc(24px * var(--ui-font-scale));
     line-height: 1;
-    margin-right: 5px;
+    margin-right: calc(5px * var(--ui-font-scale));
 }
 
 .block {
-    width: 1%;
+    /* 这条分隔块取百分比会在宽屏上被拉宽（实测 1px@800 → 15px@1440 → 27px@2560），
+       分隔线会离最后一个标签越来越远。800 宽下仍与改动前一致，只封一个上限 */
+    width: min(1%, calc(12px * var(--ui-font-scale)));
+    flex: 0 0 auto;
     border-right: 0.5px solid #e3e3e3;
+}
+
+.tab-label {
+    /* 标签文字原来只在 JS 里按 20 字硬砍，跟窗口宽度无关（带鱼屏也只给 20 字）。
+       JS 放宽到 40 字之后，宽度不够时由这里截成省略号，而不是把整条 tab 撑出滚动区 */
+    max-width: min(38vw, calc(260px * var(--ui-font-scale)));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .close-tab {
     color: #8e8e8e !important;
     font-weight: lighter !important;
-    font-size: 1rem !important;
-    margin-left: 5px;
-    padding: 2px;
-    width: 15px;
-    height: 15px;
+    font-size: calc(1rem * var(--ui-font-scale))!important;
+    margin-left: calc(5px * var(--ui-font-scale));
+    padding: calc(2px * var(--ui-font-scale));
+    width: calc(15px * var(--ui-font-scale));
+    height: calc(15px * var(--ui-font-scale));
     border-radius: 2px;
     display: flex;
     justify-content: center;
@@ -94,10 +113,10 @@
 }
 
 .scroll-left-right {
-    padding: 3px;
+    padding: calc(3px * var(--ui-font-scale));
     border-radius: 3px;
-    margin-left: 2px;
-    margin-right: 2px;
+    margin-left: calc(2px * var(--ui-font-scale));
+    margin-right: calc(2px * var(--ui-font-scale));
     color: var(--main-color);
 }
 

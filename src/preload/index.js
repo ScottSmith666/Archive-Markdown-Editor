@@ -1,4 +1,4 @@
-import {contextBridge, ipcRenderer} from 'electron';
+import {contextBridge, ipcRenderer, webUtils} from 'electron';
 
 // Custom APIs for renderer
 const api = {
@@ -35,6 +35,8 @@ const api = {
         getMdzMediaList: (mediaHomePath) => ipcRenderer.invoke('get-media-list-in-mdz', mediaHomePath),
         getFileBuffer: (filePath, isXlsx = false) => ipcRenderer.invoke('get-file-buffer', filePath, isXlsx),
         getFileAsText: (filePath) => ipcRenderer.invoke('get-file-as-txt', filePath),
+        getFileProperties: (filePath) => ipcRenderer.invoke('get-file-properties', filePath),
+        openFileDirectory: (filePath) => ipcRenderer.invoke('open-file-directory', filePath),
         deleteMediaInMdz: (mediaPath) => ipcRenderer.invoke('delete-media-in-mdz', mediaPath),
         importMediaIntoMdz: (title, destinationPath, errorMsg) => ipcRenderer.invoke('import-media-into-mdz', title, destinationPath, errorMsg),
     },
@@ -46,6 +48,11 @@ const api = {
         // 导出PDF：正文必须先在渲染进程净化过，这里只是把已经净化好的HTML交给主进程去印
         exportToPdf: (htmlContent, pdfOptions, exportPdfFullPath, themeCss) => {
             return ipcRenderer.invoke('export-pdf', htmlContent, pdfOptions, exportPdfFullPath, themeCss);
+        },
+        // 导出PDF（HarmonyOS 专用）：那边没有 printToPDF 后端，主进程换成逐页抓图再拼PDF。
+        // 交给哪条链路由渲染进程按 harmonyOSPermsStore.isHarmonyOS 决定（见 App.vue）
+        exportToPdfOnHarmony: (htmlContent, pdfOptions, exportPdfFullPath, themeCss) => {
+            return ipcRenderer.invoke('export-pdf-harmony', htmlContent, pdfOptions, exportPdfFullPath, themeCss);
         },
     },
     'confirmPreload': {
@@ -66,6 +73,11 @@ const api = {
     },
     'appVersionPreload': {
         getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+    },
+    // 拖放打开文件：File 对象只能留在渲染进程里，取它的绝对路径必须走 webUtils
+    // （Electron 33 起 File.path 这个私有属性已经没有了）
+    'fileDropPreload': {
+        getPathForFile: (file) => webUtils.getPathForFile(file),
     },
 };
 
@@ -98,6 +110,8 @@ if (process.contextIsolated) {
         contextBridge.exposeInMainWorld('themesManPreload', api.themesManPreload);
         // 获得app版本
         contextBridge.exposeInMainWorld('appVersionPreload', api.appVersionPreload);
+        // 拖放打开文件
+        contextBridge.exposeInMainWorld('fileDropPreload', api.fileDropPreload);
     } catch (error) {
         console.error(error);
     }

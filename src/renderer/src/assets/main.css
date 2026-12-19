@@ -42,9 +42,21 @@ html, body {
     display: none;
 }
 
+/* 界面字体放大倍数的基准字号：所有弹层根节点各自挂一份基准，弹层里的文字才有放大的起点。
+   编辑区（Monaco）与渲染区（#viewer-content）不在这个名单里，它们继续按未放大的字号走。
+   弹层里没有显式写 font-size 的文字（说明文字、输入框占位符等）继承这里的基准；
+   已经写了 em 的（.window-title 的 1.4em、.pdf-harmony-tip 的 0.78em）跟着基准一起走，不再乘倍数 */
+.tip,
+.donate,
+.confirm-dialog,
+.save-as-dialog,
+.preview-dialog {
+    font-size: calc(1rem * var(--ui-font-scale));
+}
+
 .tip {
     position: absolute;
-    top: 100px;
+    top: calc(100px * var(--ui-font-scale));
     left: 50%;
     transform: translate(-50%, -50%); /* 根据自身宽高偏移一半 */
     display: flex;
@@ -53,12 +65,18 @@ html, body {
     justify-content: center;
     user-select: none; /* 禁止拖选文字 */
     /*width: 300px;*/
-    height: 60px;
+    /* 提示条是靠 translate(-50%) 居中的绝对定位元素，一旦顶出屏幕就没有滚动条可滚，
+       必须按视口收口；padding 左右各 40px，所以上限要配 border-box 才算得准。
+       height 换成 min-height：单行文字时盒子仍是 60px（与改动前一致），
+       长文案在窄窗口折行时才允许长高，而不是溢出到白底外面 */
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
+    min-height: calc(60px * var(--ui-font-scale));
     background-color: white;
     z-index: 51;
     border-radius: 8px;
-    padding-left: 40px;
-    padding-right: 40px;
+    padding-left: calc(40px * var(--ui-font-scale));
+    padding-right: calc(40px * var(--ui-font-scale));
 }
 
 .donate {
@@ -71,22 +89,27 @@ html, body {
     align-items: center;
     justify-content: center;
     user-select: none; /* 禁止拖选文字 */
-    width: 500px;
+    /* 固定 px 宽的弹层在窄窗口（鸿蒙小窗/分屏）会整体顶出视口，且居中定位溢出后无处可滚。
+       统一写法：先把 padding 折进 width 再开 border-box（500 + 20*2 = 540），
+       宽窗口下渲染尺寸与改动前一像素不差，窄窗口下由 max-width 收口 */
+    box-sizing: border-box;
+    width: calc(540px * var(--ui-font-scale));
+    max-width: calc(100vw - 32px);
     /*height: 400px;*/
     background-color: white;
     z-index: 51;
     border-radius: 8px;
-    padding: 20px;
+    padding: calc(20px * var(--ui-font-scale));
 }
 
 .donate-close-button {
-    width: 60px;
-    height: 35px;
+    width: calc(60px * var(--ui-font-scale));
+    height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
     background-color: #42b883;
     color: white;
     text-align: center;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
 }
 
@@ -106,7 +129,7 @@ html, body {
 }
 
 .wrapper-info {
-    padding: 1rem;
+    padding: calc(1rem * var(--ui-font-scale));
     border-radius: 12px 12px 12px 12px;
     display: flex;
     flex-direction: row;
@@ -145,22 +168,25 @@ html, body {
     align-items: center;
     justify-content: center;
     user-select: none; /* 禁止拖选文字 */
-    width: 400px;
+    /* 同 .donate：400 + padding 20*2 = 440 折成 border-box，窄窗口靠 max-width 收口 */
+    box-sizing: border-box;
+    width: calc(440px * var(--ui-font-scale));
+    max-width: calc(100vw - 32px);
     /*height: 400px;*/
     background-color: white;
     z-index: 51;
     border-radius: 8px;
-    padding: 20px;
+    padding: calc(20px * var(--ui-font-scale));
 }
 
 .confirm-dialog-confirm-button {
-    min-width: 120px;
-    height: 35px;
+    min-width: calc(120px * var(--ui-font-scale));
+    height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
     background-color: #42b883;
     color: white;
     text-align: center;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
 }
 
@@ -169,13 +195,13 @@ html, body {
 }
 
 .confirm-dialog-cancel-button {
-    min-width: 120px;
-    height: 35px;
+    min-width: calc(120px * var(--ui-font-scale));
+    height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
     background-color: #ffffff;
     color: #959595;
     text-align: center;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
 }
 
@@ -194,12 +220,15 @@ html, body {
     align-items: center;
     justify-content: center;
     user-select: none; /* 禁止拖选文字 */
-    width: 400px;
+    /* 同 .donate：400 + padding 20*2 = 440 折成 border-box，窄窗口靠 max-width 收口 */
+    box-sizing: border-box;
+    width: calc(440px * var(--ui-font-scale));
+    max-width: calc(100vw - 32px);
     /*height: 400px;*/
     background-color: white;
     z-index: 51;
     border-radius: 8px;
-    padding: 20px;
+    padding: calc(20px * var(--ui-font-scale));
 }
 
 .preview-dialog {
@@ -213,10 +242,12 @@ html, body {
     justify-content: center;
     width: 90%;
     height: 90%;
+    /* 本来就是按视口百分比取的宽，补一句 border-box 让那 20px padding 不再往外顶 */
+    box-sizing: border-box;
     background-color: white;
     z-index: 51;
     border-radius: 8px;
-    padding: 20px;
+    padding: calc(20px * var(--ui-font-scale));
 }
 
 .pwd-form {
@@ -224,12 +255,12 @@ html, body {
 }
 
 .save-as-input {
-    padding: 10px 15px;
+    padding: calc(10px * var(--ui-font-scale)) calc(15px * var(--ui-font-scale));
     border: 1px solid #ccc;
     border-radius: 8px; /* 圆角 */
     outline: none; /* 去掉点击时的蓝色外框 */
     transition: all 0.3s ease; /* 过渡动画 */
-    font-size: 16px;
+    font-size: calc(16px * var(--ui-font-scale));
 }
 
 /* 焦点状态：变蓝色边框并加点发光阴影 */
@@ -253,10 +284,10 @@ html, body {
 
 .close {
     color: #8e8e8e !important;
-    margin-left: 5px;
-    padding: 5px;
-    width: 15px;
-    height: 15px;
+    margin-left: calc(5px * var(--ui-font-scale));
+    padding: calc(5px * var(--ui-font-scale));
+    width: calc(15px * var(--ui-font-scale));
+    height: calc(15px * var(--ui-font-scale));
     border-radius: 2px;
     display: flex;
     justify-content: center;
@@ -275,8 +306,8 @@ html, body {
 }
 
 .title3-block {
-    height: 1rem;
-    width: 4px;
+    height: calc(1rem * var(--ui-font-scale));
+    width: calc(4px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
@@ -285,17 +316,20 @@ html, body {
     flex-direction: row;
     align-items: center;
     justify-content: right;
-    padding-top: 20px;
+    /* 窄窗口里「路径输入框 + 选择按钮」允许换行，而不是把按钮挤出弹层 */
+    flex-wrap: wrap;
+    row-gap: calc(10px * var(--ui-font-scale));
+    padding-top: calc(20px * var(--ui-font-scale));
 }
 
 .save-button {
-    min-width: 120px;
-    height: 35px;
+    min-width: calc(120px * var(--ui-font-scale));
+    height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
     background-color: #42b883;
     color: white;
     text-align: center;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
 }
 
@@ -308,8 +342,11 @@ html, body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 100px;
-    padding: 5px;
+    /* flex: 0 0 auto 让两张导出卡片不再被压扁（原来 flex-shrink:1 会先缩卡片再溢出），
+       宽度真的不够时由父行的 flex-wrap 兜底 */
+    flex: 0 0 auto;
+    width: calc(100px * var(--ui-font-scale));
+    padding: calc(5px * var(--ui-font-scale));
     border-radius: 5px;
     border: 1px solid var(--main-color);
 }
@@ -325,7 +362,8 @@ html, body {
 /* 导出PDF参数框：容器、输入框、按钮全部复用另存为那一套（save-as-dialog / save-as-input /
    confirm-dialog-*button），这里只补它自己的排版 */
 .pdf-options-dialog {
-    width: 420px;
+    /* save-as-dialog 已开 border-box，这里同样把 padding 折进来：420 + 20*2 = 460 */
+    width: calc(460px * var(--ui-font-scale));
 }
 
 .pdf-options-row {
@@ -334,18 +372,18 @@ html, body {
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    margin-bottom: 12px;
+    margin-bottom: calc(12px * var(--ui-font-scale));
 }
 
 .pdf-options-label {
     flex: 0 0 auto;
-    margin-right: 10px;
+    margin-right: calc(10px * var(--ui-font-scale));
     color: #4d4d4d;
 }
 
 .pdf-options-checkbox {
-    width: 18px;
-    height: 18px;
+    width: calc(18px * var(--ui-font-scale));
+    height: calc(18px * var(--ui-font-scale));
     accent-color: var(--main-color);
     cursor: pointer;
 }
@@ -353,6 +391,106 @@ html, body {
 .pdf-options-dialog .save-as-input {
     /* save-as-dialog 整块禁拖选，页码范围那个输入框得能选中改字 */
     user-select: text;
+}
+
+/* HarmonyOS 位图PDF的说明条：只在导出PDF参数窗里出现，提醒这是逐页成像的PDF */
+.pdf-harmony-tip {
+    color: #8a6d3b;
+    background-color: #fcf8e3;
+    border: 1px solid #faebcc;
+    border-radius: 6px;
+    padding: calc(8px * var(--ui-font-scale)) calc(10px * var(--ui-font-scale));
+    font-size: 0.78em;
+    line-height: 1.5;
+}
+
+/* “文件属性”弹窗：容器复用另存为那套（save-as-dialog / dialog-title-bar / close /
+   confirm-dialog-*button），这里只补自己的两列排版。左侧标签列固定宽，
+   右侧值列吃剩余宽度并自己断行，窄窗口下整块靠 save-as-dialog 的 max-width 收口 */
+.file-props-item {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    width: 100%;
+    column-gap: calc(12px * var(--ui-font-scale));
+    padding: calc(6px * var(--ui-font-scale)) 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.file-props-label {
+    flex: 0 0 calc(90px * var(--ui-font-scale));
+    color: #8a8a8a;
+    font-weight: bold;
+}
+
+.file-props-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    /* save-as-dialog 整块禁拖选，属性值要能用鼠标选中 */
+    user-select: text;
+}
+
+.file-props-path {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: calc(10px * var(--ui-font-scale));
+}
+
+.file-props-path-text {
+    /* 路径没有空格，只能强制断词； Viewer.vue 的全局 break-all 之外再兜一层 */
+    word-break: break-all;
+    overflow-wrap: anywhere;
+}
+
+.file-props-buttons {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: calc(10px * var(--ui-font-scale));
+    row-gap: calc(10px * var(--ui-font-scale));
+}
+
+.file-props-buttons .confirm-dialog-confirm-button,
+.file-props-buttons .confirm-dialog-cancel-button {
+    /* 这两个按钮默认 120px 起步，并排两个在窄窗口里会挤到换行，这里收一收 */
+    min-width: calc(96px * var(--ui-font-scale));
+    height: calc(30px * var(--ui-font-scale));
+    line-height: calc(30px * var(--ui-font-scale));
+    padding: 0 calc(12px * var(--ui-font-scale));
+}
+
+/* ===== 拖放打开文件的全屏提示层 =====
+   整窗任意界面把文件拖进来都会铺出这一层。pointer-events:none 是必须的：
+   这层自己不吃鼠标事件，dragenter/dragleave 才会照常落在底下真实的界面上，
+   App.vue 里的拖拽深度计数才不会被打断。字号与虚线框都乘 --ui-font-scale；
+   底色固定黑色半透明、文字固定白色，深色与浅色主题下都能一眼看清提示 */
+.drag-drop-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.5);
+    border: calc(2px * var(--ui-font-scale)) dashed rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.55);
+    z-index: 60;
+    pointer-events: none;
+    user-select: none;
+}
+
+.drag-drop-text {
+    margin: 0;
+    max-width: calc(100vw - 48px);
+    text-align: center;
+    word-break: break-word;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: calc(1.6rem * var(--ui-font-scale));
 }
 
 /* Transition animation */

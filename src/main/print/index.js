@@ -105,6 +105,10 @@ const normalizeOptions = (raw) => {
         pageRanges,
         displayHeaderFooter,
         generateDocumentOutline: toBool(input.outline, false),
+        // 渲染区字体放大倍数（app 里渲染区右上角的滑钮，与界面字体放大倍数互不相干）。
+        // 它不是 printToPDF 的 scale：scale 是把整页缩着印，这个是正文本身变大、
+        // 页宽不变、页数变多，两者互不干扰可以叠加
+        viewerFontScale: toClampedNumber(input.viewerFontScale, 1, 3, 1),
     };
 };
 
@@ -286,6 +290,10 @@ const runExport = async (htmlContent, rawOptions, exportPdfFullPath, themeCss) =
         );
         await printWindow.webContents.executeJavaScript(
             `window.__AME_PRINT_SET_TITLE__(${JSON.stringify(path.basename(targetPath, path.extname(targetPath)))})`
+        );
+        // 字号倍数必须在注入正文之前落地：打印页是在 START 里一次性排版加断页的
+        await printWindow.webContents.executeJavaScript(
+            `window.__AME_PRINT_SET_SCALE__(${JSON.stringify(options.viewerFontScale)})`
         );
 
         await injectBody(printWindow.webContents, htmlContent);

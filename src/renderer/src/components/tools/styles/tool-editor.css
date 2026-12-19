@@ -7,13 +7,20 @@
     width: 100%;
     user-select: none;
     /* 整个窗口高度减去Tab的高度、减去Menu的高度、减去Footer的高度、减去Footer padding的高度，最后减去与Footer保持的10px间距 */
-    height: calc(100vh - 36px - 31px - 15px - 5px * 2 - 10px);
+    height: calc(100vh - (36px + 30px + 15px + 5px * 2) * var(--ui-font-scale) - 1px - 10px);
+    font-size: calc(1rem * var(--ui-font-scale));
     overflow: hidden;
 }
 
 .tool-editor {
     width: 90%;
     height: 100%;
+    /* 只封顶不放大：带鱼屏下不再让编辑器+预览两栏各自拉得一米宽 */
+    max-width: calc(1200px * var(--ui-font-scale));
+    /* 窄窗口（鸿蒙小窗/分屏）下 90% 会把左右两栏挤到没法用（实测每栏 355px@800、
+       278px@640），先给个下限兜住，真正的窄窗口由文件末尾的 @media 改成上下堆叠 */
+    min-width: min(calc(640px * var(--ui-font-scale)), calc(100% - 24px));
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
 }
@@ -25,8 +32,8 @@
 }
 
 .title1-block {
-    height: 2rem;
-    width: 8px;
+    height: calc(2rem * var(--ui-font-scale));
+    width: calc(8px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
@@ -37,8 +44,8 @@
 }
 
 .title2-block {
-    height: 1.5rem;
-    width: 6px;
+    height: calc(1.5rem * var(--ui-font-scale));
+    width: calc(6px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
@@ -49,14 +56,14 @@
 }
 
 .title3-block {
-    height: 1rem;
-    width: 4px;
+    height: calc(1rem * var(--ui-font-scale));
+    width: calc(4px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
 .block-line {
     width: 100%;
-    height: 2px;
+    height: calc(2px * var(--ui-font-scale));
     background-color: var(--main-color);
 }
 
@@ -65,6 +72,9 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    /* 宽度不够时宁可换行，也不要让按钮被挤出去 */
+    flex-wrap: wrap;
+    row-gap: calc(4px * var(--ui-font-scale));
 }
 
 .media-button-group {
@@ -72,16 +82,18 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: calc(4px * var(--ui-font-scale));
 }
 
 .copy-code-button {
-    height: 35px;
+    height: calc(35px * var(--ui-font-scale));
     color: #0969DA;
     text-align: right;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding-left: calc(6px * var(--ui-font-scale));
+    padding-right: calc(6px * var(--ui-font-scale));
 }
 
 .copy-code-button:hover {
@@ -89,13 +101,13 @@
 }
 
 .delete-button {
-    height: 35px;
+    height: calc(35px * var(--ui-font-scale));
     color: #b41d23;
     text-align: right;
-    line-height: 35px;
+    line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding-left: calc(6px * var(--ui-font-scale));
+    padding-right: calc(6px * var(--ui-font-scale));
 }
 
 .delete-button:hover {
@@ -108,7 +120,7 @@
     flex-direction: row;
     flex: 1;
     min-height: 0;
-    margin-top: 12px;
+    margin-top: calc(12px * var(--ui-font-scale));
 }
 
 .editor-side {
@@ -116,7 +128,7 @@
     flex-direction: column;
     flex: 1 1 50%;
     min-width: 0;
-    padding-right: 10px;
+    padding-right: calc(10px * var(--ui-font-scale));
 }
 
 .preview-side {
@@ -124,7 +136,7 @@
     flex-direction: column;
     flex: 1 1 50%;
     min-width: 0;
-    padding-left: 10px;
+    padding-left: calc(10px * var(--ui-font-scale));
 }
 
 .side-toolbar {
@@ -132,7 +144,9 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    min-height: 35px;
+    flex-wrap: wrap;
+    row-gap: calc(4px * var(--ui-font-scale));
+    min-height: calc(35px * var(--ui-font-scale));
 }
 
 .editor-mount {
@@ -153,7 +167,7 @@
     border: 1px solid #ccc;
     border-radius: 8px;
     overflow-y: scroll;
-    padding: 12px;
+    padding: calc(12px * var(--ui-font-scale));
     box-sizing: border-box;
     user-select: text;
 
@@ -172,6 +186,10 @@
 /* MathJax排版时会跳过带code-editor、mermaidclass的节点，预览区不能占用这两个class */
 .preview-content {
     width: 100%;
+    /* 这里是公式/Mermaid编辑器的实时渲染结果，属于渲染内容而不是界面，按「界面字体放大倍数」
+       以外的口径走：显式写回 1rem（= 放大前继承自 body 的 16px），把上面容器的基准挡掉。
+       编辑区（Monaco）自己按 editor_font_size 取字号，本来就不受影响 */
+    font-size: 1rem;
     line-height: 1.7;
     word-break: break-word;
 }
@@ -205,4 +223,26 @@
 .preview-content .mermaid-image {
     display: flex;
     justify-content: center;
+}
+
+/* 窄窗口：编辑区与预览区由左右分栏改成上下堆叠。
+   两栏仍然各占一半高度、Monaco 的常驻容器、边框圆角、内间距全都不变，
+   只是把“挤成两条”换成“上下叠起来” */
+@media (max-width: 819px) {
+    .editor-preview-group {
+        flex-direction: column;
+    }
+
+    .editor-side {
+        flex: 1 1 50%;
+        width: 100%;
+        padding-right: 0;
+    }
+
+    .preview-side {
+        flex: 1 1 50%;
+        width: 100%;
+        padding-left: 0;
+        padding-top: calc(12px * var(--ui-font-scale));
+    }
 }

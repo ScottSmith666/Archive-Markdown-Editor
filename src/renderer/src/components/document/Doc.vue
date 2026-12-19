@@ -75,6 +75,9 @@ onMounted(async () => {
 <style>
 .light-view {
     width: 100% !important;
-    height: calc(100vh - 36px - 31px - 15px - 20px);
+    /* 36px（Tab）+ 30px（Menu）+ 15px（Footer 内容盒）会随「界面字体放大倍数」长高，
+       连同 Menu 的 1px 下边框一起从窗口高度里扣掉；倍数取 1 时与原式逐像素相等。
+       正文本身不参与放大（渲染区），所以这里只是给它留出被放大的横栏 */
+    height: calc(100vh - (36px + 30px + 15px) * var(--ui-font-scale) - 1px - 20px);
 }
 </style>

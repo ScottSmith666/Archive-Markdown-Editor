@@ -27,8 +27,11 @@
 </head>
 
 <body>
-<!-- 容器id必须叫 viewer-content：所有viewer主题CSS都是按 #viewer-content 写的，换个名字主题就全丢了 -->
-<div id="viewer-content"></div>
+<!-- 容器id必须叫 viewer-content：所有viewer主题CSS都是按 #viewer-content 写的，换个名字主题就全丢了。
+     里面再套一层 #ame-print-body 专门装正文：「渲染区字体放大倍数」（CSS zoom）只加在这一层，
+     #viewer-content 自己保持不缩放 —— 鸿蒙位图链路的页脚 top 和翻页 transform 都写在这一层
+     的坐标系里，一旦被 zoom 乘过一次，那两处就得处处除回来（见 print.js 与 print.css 的注释） -->
+<div id="viewer-content"><div id="ame-print-body"></div></div>
 <!--
   Prism 按“core 先、语言后”的固定顺序用经典 <script> 加载，顺序就是执行顺序，不能改。
   为什么不 import npm 包：见 src/renderer/libs/Prism/README.md（打包器会把只有副作用的

@@ -3,6 +3,7 @@ import path from "path";
 import {ipc} from "./ipc";
 import {menu, trayMenu} from "./menu";
 import {mainWindow} from "./window";
+import {revealMainAfterSplash, splashWindow} from "./window/splash";
 import os from "os";
 import fs from "fs";
 import {defaultViewerTheme} from "./themes/default-viewer-theme";
@@ -28,6 +29,7 @@ if (!app.isPackaged) {
 }
 
 let main;
+let splash;
 let firstLaunch = true;
 // 当应用启动前双击文件时，app.on("open-file")会比app.whenReady()先运行
 // 因此设置了这个全局变量，以备储存打开文件的路径
@@ -146,7 +148,16 @@ if (!gotTheLock) {  // 当前打开多个实例
         // 协议处理器必须在创建窗口之前注册，否则首页与首屏媒体请求会直接失败
         registerMediaProtocolHandler();
 
-        main = mainWindow(Sqlite3, path.join(settings_dir_path, "ame.sqlite"));
+        // 启动屏：先把屏幕正中那块小无边框窗亮出来，它自己停留 2 秒后让位。
+        // 必须在主窗口之前创建，才能盖住主界面（Vue + Monaco）初始化那段白屏等待；
+        // 也必须在 registerMediaProtocolHandler() 之后，它和主窗口一样走应用外壳协议
+        splash = splashWindow();
+
+        // 有启动屏接管首屏时，主窗口不再在 ready-to-show 里自己显示
+        main = mainWindow(Sqlite3, path.join(settings_dir_path, "ame.sqlite"), !splash);
+
+        // 启动屏到点 + 主窗口首帧就绪，两者都满足才显示主窗口并关掉启动屏
+        revealMainAfterSplash(main, splash);
 
         // 针对冷启动打开文件
         main.webContents.on('did-finish-load', () => {

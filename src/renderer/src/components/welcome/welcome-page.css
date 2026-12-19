@@ -2,14 +2,30 @@
 
 .welcome-main {
     width: 60%;
-    min-width: 700px;
-    max-width: 800px;
-    height: 500px;
+    /* 原来是硬下限 700px：窗口一旦窄过 700（鸿蒙小窗/分屏），整块面板连左右两边一起被裁掉
+       （实测 640 视口下面板仍是 700px 宽、左右各裁 30px，根节点 scrollWidth 670，
+       页面冒出一条横向滚动条）。改成 min()：够宽时保持 700px 下限，
+       不够宽时跟着视口收（左右各留 16px） */
+    /* 面板自身的宽高是围着内容取的，所以这四个尺寸也随「界面字体放大倍数」一起放大，
+       否则倍数调到 2、3 时标题和三行快捷入口会溢出到面板外面 */
+    min-width: min(calc(700px * var(--ui-font-scale)), calc(100% - 32px));
+    max-width: calc(800px * var(--ui-font-scale));
+    /* 高度只能在「三条横栏之间的可用区域」里取：面板是相对整个视口绝对定位的，
+       而顶栏、标签栏、状态条都会随倍数长高，所以扣减项要整体乘倍数。
+       实测倍数 3 时按老的 100vh - 48px 取高，面板会盖到顶栏上并压住状态条 */
+    --welcome-top-bar: calc((30px + 36px) * var(--ui-font-scale) + 1px);
+    --welcome-bottom-bar: calc(25px * var(--ui-font-scale));
+    --welcome-area-height: calc(100vh - var(--welcome-top-bar) - var(--welcome-bottom-bar));
+    height: min(calc(500px * var(--ui-font-scale)), calc(var(--welcome-area-height) - 24px));
+    min-height: min(calc(320px * var(--ui-font-scale)), calc(var(--welcome-area-height) - 24px));
+    font-size: calc(1rem * var(--ui-font-scale));
     display: flex;
     flex-direction: column;
 
     position: absolute;
-    top: 50%;
+    /* 竖直方向居中的是横栏之间的可用区域，不是整个视口：
+       中心 = (可用区域上沿 + 视口下沿 - 状态条) / 2 */
+    top: calc((100vh + var(--welcome-top-bar) - var(--welcome-bottom-bar)) / 2);
     left: 50%;
     transform: translate(-50%, -50%); /* 根据自身宽高偏移一半 */
     user-select: none;
@@ -18,14 +34,31 @@
 .welcome-body {
     display: flex;
     flex-direction: row;
+    /* 倍数调大后两栏先撑不下、再自动换成上下两段，见下面 .side 与 .recent-file-list 的 min-width */
+    flex-wrap: wrap;
     height: 100%;
+    min-height: 0;
+    /* 换成上下两段后，两行的内容高度之和可能高过面板（倍数调到 3 又赶上矮窗口）。
+       flex 的 align-content 只会把行拉高、不会把行压矮，所以由这里自己兜住滚动，
+       保证内容永远不画到面板外面、也不会顶到顶栏和状态条上。倍数 1~2 时内容都在框内，不会出滚动条 */
+    overflow: auto;
 }
 
 .side {
     display: flex;
     flex-direction: column;
-    padding: 5px;
+    padding: calc(5px * var(--ui-font-scale));
+    /* 35% 是这一栏连同左右 5px 内边距一起算的：不按 border-box 收，两栏的假想宽度之和就是
+       35% + 65% + 10px > 100%，flex 换行会因此在倍数 1 时就把两栏拆开 */
+    box-sizing: border-box;
     width: 35%;
+    /* 240px 是这一栏内容（4 个快捷入口 + Powered by）的最小宽度。写上之后：
+       空间够时仍按 35% 分栏（与改动前一致），空间不够时由 flex 换行改成上下两段。
+       flex 断行比的是被 min/max 夹过的假想主轴尺寸，所以倍数越大越容易换行，
+       不像 media query 只认窗口像素宽（CSS 变量在 media query 里用不了） */
+    min-width: min(calc(240px * var(--ui-font-scale)), 100%);
+    /* 换成上下两段后各自只分到一半高度，矮了就在自己内部滚，不再画到面板外面 */
+    overflow-y: auto;
 }
 
 .title-container {
@@ -37,32 +70,32 @@
 .title {
     font-weight: bold;
     color: var(--main-color);
-    font-size: 1.6rem;
+    font-size: calc(1.6rem * var(--ui-font-scale));
 }
 
 .subtitle {
     font-weight: bold;
     color: rgba(0, 0, 0, 0.4);
-    font-size: 0.8rem;
+    font-size: calc(0.8rem * var(--ui-font-scale));
 }
 
 .separator {
-    height: 10px;
+    height: calc(10px * var(--ui-font-scale));
 }
 
 .options, .settings {
-    padding: 10px;
+    padding: calc(10px * var(--ui-font-scale));
     border-radius: 5px;
 }
 
 .options-icon {
-    font-size: 1.4rem;
+    font-size: calc(1.4rem * var(--ui-font-scale));
     font-weight: bold;
-    margin-right: 8px;
+    margin-right: calc(8px * var(--ui-font-scale));
 }
 
 .options-quit {
-    padding: 10px;
+    padding: calc(10px * var(--ui-font-scale));
     border-radius: 5px;
 }
 
@@ -98,7 +131,7 @@
     align-items: center;
     justify-content: space-between;
     border-radius: 5px;
-    padding: 5px;
+    padding: calc(5px * var(--ui-font-scale));
 }
 
 .recent-file-unit:hover {
@@ -112,12 +145,16 @@
 
 .recent-file-list {
     width: 65%;
+    /* 同 .side：360px 是「文件图标 + 文件名 + 垃圾桶」不换行的最小宽度 */
+    /* 300px 是「文件图标 + 文件名 + 垃圾桶」不换行的最小宽度。实测 1280 宽、倍数 2 时两栏假想宽度
+       432 + 801 = 1233 正好等于面板宽，取 360 会在 2 倍就提前换行，取 300 才只在真装不下的 3 倍换 */
+    min-width: min(calc(300px * var(--ui-font-scale)), 100%);
 }
 
 .block {
     background-color: #42b983;
-    width: 5px;
-    height: 20px;
+    width: calc(5px * var(--ui-font-scale));
+    height: calc(20px * var(--ui-font-scale));
 }
 
 .recent-file-title {
@@ -150,16 +187,16 @@
 
 .access-file {
     font-weight: bold;
-    font-size: 20px;
+    font-size: calc(20px * var(--ui-font-scale));
 }
 
 .access-file-path {
-    font-size: 12px;
+    font-size: calc(12px * var(--ui-font-scale));
     color: #8c8c8c;
 }
 
 .last-open-date-time {
-    font-size: 12px;
+    font-size: calc(12px * var(--ui-font-scale));
 }
 
 ::-webkit-scrollbar {
@@ -180,7 +217,7 @@
 
 .powered-text {
     color: rgba(0, 0, 0, 0.4);
-    font-size: 0.8rem;
+    font-size: calc(0.8rem * var(--ui-font-scale));
 }
 
 .powered-item {
@@ -189,8 +226,8 @@
 }
 
 .powered-icon {
-    width: 14px;
-    height: 14px;
+    width: calc(14px * var(--ui-font-scale));
+    height: calc(14px * var(--ui-font-scale));
 }
 
 .st0 {
@@ -204,4 +241,29 @@
 
 .st2 {
     fill: #167abf
+}
+
+/* 窄窗口下把「快捷入口」和「最近文件」从左右两栏改成上下两段：
+   两栏占比（35% / 65%）、配色、字号全不变，只是不再横向挤在一起。
+   recent-file-list 原本靠 height:100% + overflow:scroll 自己滚，
+   竖排后改成吃剩余高度并继续自己滚，不会把整页撑高。
+   （recent-file-list 在本文件里被声明了两次，这条放在最后，同权重下后者生效） */
+@media (max-width: 719px) {
+    .welcome-body {
+        flex-direction: column;
+        /* 竖排时再把 wrap 打开会变成横向溢出成第二列，窄窗口这一档只留上下两段 */
+        flex-wrap: nowrap;
+    }
+
+    .side {
+        width: 100%;
+        flex: 0 0 auto;
+    }
+
+    .recent-file-list {
+        width: 100%;
+        height: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
 }

@@ -15,7 +15,7 @@ import './suggestions.js';
 import Themes from "../../../../../libs/third_party/monaco-editor-themes";
 
 // get Vue API
-import {nextTick, onMounted, ref} from "vue";
+import {nextTick, onMounted, ref, watch} from "vue";
 import {useTabManStore} from "../../store/tab-man";
 import {useI18nStore} from "../../store/i18n";
 import {useSettingsManStore} from "../../store/settings-man";
@@ -26,6 +26,7 @@ import {exampleContent} from "./example.js";
 
 // 数学片段的反斜杠预处理，与内置文档页共用同一份实现
 import {processLatex} from "../../latex-preprocess.js";
+import {getSuggestMetrics} from "../../monaco-widget-scale.js";
 
 const route = useRoute();
 const tabManStore = useTabManStore();
@@ -39,6 +40,11 @@ let monacoInstance;
 const emit = defineEmits(['update', 'top', 'bottom']);
 
 const updateMonacoEditorTheme = (monacoInstance) => {
+    // 补全弹窗的字号和行高是 Monaco 在 JS 里算好后写成行内样式的，CSS 顶不动，只能用选项跟着界面倍数放大
+    const suggestMetrics = getSuggestMetrics(
+        Number(settingsManStore.userSettings.editor_font_size),
+        settingsManStore.uiFontScale
+    );
     monacoInstance.updateOptions({
         // 基础属性，固定不变
         contextmenu: true,
@@ -52,6 +58,7 @@ const updateMonacoEditorTheme = (monacoInstance) => {
         // 可调节属性
         tabSize: Number(settingsManStore.userSettings.editor_tab_size),
         fontSize: Number(settingsManStore.userSettings.editor_font_size),
+        ...suggestMetrics,
         lineNumbers: settingsManStore.userSettings.enable_line_num,
         folding: settingsManStore.userSettings.enable_code_fold === 1,
         wordWrap: settingsManStore.userSettings.enable_auto_wrap_line,
@@ -69,6 +76,24 @@ const updateMonacoEditorTheme = (monacoInstance) => {
         theme: settingsManStore.userSettings.ame_editor_theme,
     });
 };
+
+// 界面放大倍数一改，补全弹窗立刻跟着变：它是浮层，归界面管，不该等切换标签页时那次统一刷新
+watch(() => settingsManStore.uiFontScale, () => {
+    monacoInstance.updateOptions(getSuggestMetrics(
+        Number(settingsManStore.userSettings.editor_font_size),
+        settingsManStore.uiFontScale
+    ));
+});
+
+// 菜单栏「编辑 → 查找」：信号量每自增一次，就给当前标签页对应的编辑器弹出Monaco查找工具栏
+watch(() => settingsManStore.editorFindWidgetSignal, () => {
+    monacoInstance.focus();
+    // actions.find 由本文件顶部 import 的 findController.js 注册，取不到就不动作
+    const findAction = monacoInstance.getAction("actions.find");
+    if (findAction) {
+        findAction.run();
+    }
+});
 
 onBeforeRouteUpdate((to, from) => {
     // 页面变动时存储上一个旧页面的state
@@ -397,5 +422,137 @@ const getPlanPiece = (monacoInstance, pageId) => {
 /* 强制行号数字在一行显示，不准折行 */
 .monaco-editor .line-numbers {
     white-space: nowrap !important;
+}
+
+/* ---- 补全弹窗与查找框（Ctrl+F）跟随「界面字体放大倍数」----
+   补全弹窗的字号、行高由 monaco-widget-scale.js 走 Monaco 选项（那几项是 JS 写的行内样式，CSS 抢不过），
+   这里只补它的外壳宽度和图标；查找框整块都是随包 CSS，直接在 CSS 里乘倍数。
+   选择器统一带上 .editor-widget 抬一档特异性，压过 Monaco 自己的 .monaco-editor .xxx 规则——
+   随包 CSS 之间的先后顺序不可控，抬特异性比到处写 !important 干净 */
+
+/* 补全弹窗：外壳宽度是 JS 写的行内样式，用 min-width 顶过去（min-width 恒压过 width，不需要 !important，
+   也不妨碍 Monaco 自己按视口收窄） */
+.monaco-editor .editor-widget.suggest-widget {
+    min-width: calc(430px * var(--ui-font-scale));
+}
+.monaco-editor .suggest-details {
+    min-width: calc(330px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.suggest-widget .monaco-list .monaco-list-row {
+    padding-right: calc(10px * var(--ui-font-scale));
+    background-position: calc(2px * var(--ui-font-scale)) calc(2px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.suggest-widget .monaco-list .monaco-list-row > .contents {
+    padding-left: calc(2px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.suggest-widget .monaco-list .monaco-list-row .icon {
+    width: calc(16px * var(--ui-font-scale));
+    height: calc(16px * var(--ui-font-scale));
+    margin-left: calc(2px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.suggest-widget .monaco-list .monaco-list-row .suggest-icon {
+    margin-right: calc(4px * var(--ui-font-scale));
+    /* 类型图标是 codicon，字号被 codicon.css 写死 16px，不乘的话放大后只剩左边一小点 */
+    font-size: calc(16px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.suggest-widget > .message {
+    padding-left: calc(22px * var(--ui-font-scale));
+}
+.monaco-editor .suggest-details > .monaco-scrollable-element > .body > .header > .type {
+    margin: 0 calc(24px * var(--ui-font-scale)) 0 0;
+    padding: calc(4px * var(--ui-font-scale)) 0 calc(4px * var(--ui-font-scale)) calc(5px * var(--ui-font-scale));
+}
+.monaco-editor .suggest-details > .monaco-scrollable-element > .body > .docs {
+    padding: calc(4px * var(--ui-font-scale)) calc(5px * var(--ui-font-scale));
+}
+
+/* 查找框：整体高度是 Monaco 用 _getHeight() 量完输入框高度、再加几个不缩水的常数算出来写成行内样式的，
+   所以只放大输入框自身（min-height）让 JS 跟着把框撑高，.find-part/.replace-part 的 margin-top 保持 3px 不乘，
+   否则框的高度赶不上内容，底部会被裁掉 */
+.monaco-editor .editor-widget.find-widget {
+    /* 倍数大了以后按倍数撑宽；再用 min() 兜住编辑器宽度。260px 这条经验值 = 条子自身的右偏（随滚动条、
+       小地图变化，实测最宽 148，开小地图还要再加）+ Monaco 自己预留的 43px，
+       兜紧一点宁可输入框短一截，也别顶出编辑器左边界裁掉半截 */
+    min-width: min(calc(419px * var(--ui-font-scale)), calc(100% - 260px));
+    line-height: calc(19px * var(--ui-font-scale));
+    padding: 0 calc(4px * var(--ui-font-scale)) 0 calc(9px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget > .find-part,
+.monaco-editor .editor-widget.find-widget > .replace-part {
+    margin: 3px calc(25px * var(--ui-font-scale)) 0 calc(17px * var(--ui-font-scale));
+    font-size: calc(12px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget > .find-part .monaco-inputbox,
+.monaco-editor .editor-widget.find-widget > .replace-part .monaco-inputbox {
+    min-height: calc(25px * var(--ui-font-scale));
+    font-size: calc(13px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .monaco-findInput .input {
+    font-size: calc(13px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget > .find-part .monaco-inputbox > .ibwrapper > .input,
+.monaco-editor .editor-widget.find-widget > .find-part .monaco-inputbox > .ibwrapper > .mirror,
+.monaco-editor .editor-widget.find-widget > .replace-part .monaco-inputbox > .ibwrapper > .input,
+.monaco-editor .editor-widget.find-widget > .replace-part .monaco-inputbox > .ibwrapper > .mirror {
+    padding-top: calc(2px * var(--ui-font-scale));
+    padding-bottom: calc(2px * var(--ui-font-scale));
+}
+/* 输入框右边三个开关（区分大小写/全词/正则）的宽度是 Monaco 在 JS 里按每个 22px 硬算的，
+   行内写成 width: calc(100% - 66px)，不跟着放大就会让文字压在开关底下，这里同步留位。
+   只作用于 .find-part，替换输入框没有开关，不该扣这块；70px 比它硬算的 66px 多留点余量，免得文字末端贴着开关 */
+.monaco-editor .editor-widget.find-widget > .find-part .monaco-inputbox > .ibwrapper > .input,
+.monaco-editor .editor-widget.find-widget > .find-part .monaco-inputbox > .ibwrapper > .mirror {
+    width: calc(100% - calc(70px * var(--ui-font-scale))) !important;
+}
+.monaco-editor .find-widget .monaco-findInput > .controls {
+    top: calc(3px * var(--ui-font-scale));
+    right: calc(2px * var(--ui-font-scale));
+}
+.monaco-editor .find-widget .monaco-custom-toggle {
+    width: calc(20px * var(--ui-font-scale));
+    height: calc(20px * var(--ui-font-scale));
+    padding: calc(1px * var(--ui-font-scale));
+    margin-left: calc(2px * var(--ui-font-scale));
+    font-size: calc(16px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget > .find-part .find-actions,
+.monaco-editor .editor-widget.find-widget > .replace-part .replace-actions {
+    height: calc(25px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .matchesCount {
+    margin: 0 0 0 calc(3px * var(--ui-font-scale));
+    padding: calc(2px * var(--ui-font-scale)) 0 0 calc(2px * var(--ui-font-scale));
+    height: calc(25px * var(--ui-font-scale));
+    line-height: calc(23px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .button {
+    width: calc(16px * var(--ui-font-scale));
+    height: calc(16px * var(--ui-font-scale));
+    padding: calc(3px * var(--ui-font-scale));
+    margin-left: calc(3px * var(--ui-font-scale));
+    font-size: calc(16px * var(--ui-font-scale));
+}
+/* 下面几条是 Monaco 对 .button 的变体写的特殊尺寸，特异性会和上面那条打平，
+   所以在这里按同样的写法重写一遍并乘上倍数，谁在前谁在后都不影响结果 */
+.monaco-editor .editor-widget.find-widget .codicon-find-selection {
+    width: calc(22px * var(--ui-font-scale));
+    height: calc(22px * var(--ui-font-scale));
+    padding: calc(3px * var(--ui-font-scale));
+    font-size: calc(16px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .button.left {
+    margin: calc(4px * var(--ui-font-scale)) 0 calc(4px * var(--ui-font-scale)) calc(5px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .button.wide {
+    width: auto;
+    padding: 1px calc(6px * var(--ui-font-scale));
+    top: calc(-1px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget .button.toggle {
+    width: calc(18px * var(--ui-font-scale));
+}
+.monaco-editor .editor-widget.find-widget > .button.codicon-widget-close {
+    top: calc(5px * var(--ui-font-scale));
+    right: calc(4px * var(--ui-font-scale));
 }
 </style>

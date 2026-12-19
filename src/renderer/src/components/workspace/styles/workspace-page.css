@@ -2,13 +2,20 @@
     display: -webkit-box;
     display: -moz-box;
     width: 100%;
-    height: calc(100vh - 36px - 31px - 15px - 5px * 2);  /* 整个窗口高度减去Tab的高度、减去Menu的高度、减去Footer的高度，最后减去Footer padding的高度 */
+    /* 整个窗口高度减去Tab的高度、减去Menu的高度、减去Footer的高度，最后减去Footer padding的高度。
+       Tab/Menu/Footer 这三条横栏连同 Menu 的 1px 下边框都会随「界面字体放大倍数」长高，
+       所以扣减项里会长的部分整体乘倍数，倍数取 1 时与原来的 36+31+15+10 逐像素相等 */
+    height: calc(100vh - (36px + 30px + 15px + 5px * 2) * var(--ui-font-scale) - 1px);
     position: relative;
 }
 
 .editor-down {
-    /*position: absolute;*/
-    z-index: -1;
+    /* 这里不能给 z-index 负值：.editor 是 .workspace-page（-webkit-box）的 flex item，
+       z-index: -1 会把编辑器推进根栈上下文的负图层（.workspace-page 只有 position: relative
+       且 z-index: auto，不建立自己的栈上下文），编辑器于是被画到 body 底色与 .workspace-page
+       自身之下，命中测试也按同一顺序，预览模式右侧刻意留给 Monaco 竖直滚动条的那 14px 缝会被
+       .workspace-page 吃掉全部鼠标事件，滚动条看得见却点不动。
+       预览区是 position: absolute; z-index: 10，本来就盖在常规流的编辑器上面，不需要垫底。 */
     width: 100%;
     height: 100%;
 }

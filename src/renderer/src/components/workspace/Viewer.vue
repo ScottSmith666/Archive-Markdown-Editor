@@ -33,7 +33,7 @@ import "prismjs/plugins/line-numbers/prism-line-numbers.css";
 // 导入主题
 import 'prismjs/themes/prism.css';
 
-import {nextTick, onMounted, ref, watch} from "vue";
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {useTabManStore} from "../../store/tab-man";
 import {useI18nStore} from "../../store/i18n";
 import {useSettingsManStore} from "../../store/settings-man";
@@ -155,10 +155,30 @@ const viewerContextMenuShow = ref(false);
 const contextMenuPositionStyle = ref('');
 const viewerTocShow = ref(false);
 
+/* 目录浮层是 position:fixed 直接盖在阅读区右侧的，宽度不够时会把正文盖掉大半
+   （实测分屏模式下正文只有 351px@800、279px@640，而浮层自己要 250px + 20px 右边距）。
+   所以给它一道“够宽才允许出现”的门槛：纯预览时浮层盖的是整屏宽的阅读区，门槛可以低一些；
+   分屏时阅读区只占半屏，门槛要高一些。窄窗口下顺带把已打开的目录关掉，
+   避免右键菜单里显示“关闭此文档目录”而屏幕上却什么都没有 */
+const viewportWidth = ref(window.innerWidth);
+const tocAllowedByWidth = computed(() =>
+    viewportWidth.value >= (settingsManStore.editorMode === 'preview' ? 900 : 1100));
+const syncTocWidthLimit = () => {
+    viewportWidth.value = window.innerWidth;
+    if (!tocAllowedByWidth.value) {
+        viewerTocShow.value = false;
+    }
+};
+
 onMounted(() => {
     loadViewerTheme();
     render(props.mdPiece);
     window.addEventListener('keydown', copyInViewerByHotkey);
+    window.addEventListener('resize', syncTocWidthLimit);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', syncTocWidthLimit);
 });
 
 onBeforeRouteUpdate((to, from) => {
@@ -339,6 +359,21 @@ const goToBottom = () => {
     }
 };
 
+// 渲染区右上角的字体放大滑钮。倍数本身存在 settingsManStore.userSettings.viewer_font_scale，
+// 组件只负责「把值显示出来」和「把值交回去」，排版全靠根节点上的 --viewer-font-scale，
+// 所以这里不参与任何渲染逻辑（详见 settings-man.js 与 base.css 里的注释）
+const viewerFontScale = computed(() => settingsManStore.viewerFontScale);
+const viewerFontScaleTitle = computed(() =>
+    i18nStore.langPackage[settingsManStore.lang].viewer.fontScale);
+// 拖动过程中：实时改倍数但不落盘，保证跟手
+const previewViewerFontScaleFromSlider = (event) => {
+    settingsManStore.previewViewerFontScale(Number(event.target.value));
+};
+// 松手（change）：把夹好的规范值写进 localStorage
+const commitViewerFontScale = () => {
+    settingsManStore.changeUserSettings(['viewer_font_scale', settingsManStore.viewerFontScale]);
+};
+
 const customClickEvents = (event) => {
     const clickObject = event.target.closest('.ame-custom-click');
     if (clickObject.dataset.typeFlag === "link") {
@@ -379,7 +414,7 @@ watch(() => tabManStore.tabList.get(tabManStore.currentOpenedPageId).get("isExis
 
 <template>
     <Transition>
-        <nav v-if="props.enableToc && viewerTocShow"
+        <nav v-if="props.enableToc && viewerTocShow && tocAllowedByWidth"
              class="custom-toc">
             <div class="toc fonts">
                 <div class="toc-title-block"></div>
@@ -463,7 +498,7 @@ watch(() => tabManStore.tabList.get(tabManStore.currentOpenedPageId).get("isExis
                         i18nStore.langPackage[settingsManStore.lang].contextMenu.inViewer.copy
                     }}</p>
             </div>
-            <div v-if="props.enableToc" class="vc-menu-element"
+            <div v-if="props.enableToc && tocAllowedByWidth" class="vc-menu-element"
                  @click="viewerTocShow = !viewerTocShow; viewerContextMenuShow = false;">
                 <p>&nbsp;&nbsp;&nbsp;{{ viewerTocShow ? '关闭' : '打开' }}此文档目录</p>
             </div>
@@ -478,6 +513,20 @@ watch(() => tabManStore.tabList.get(tabManStore.currentOpenedPageId).get("isExis
          @contextmenu.prevent="displayViewerContextMenu"
          @click="viewerContextMenuShow = false"
          @blur="viewerContextMenuShow = false">
+        <!--渲染区字体放大滑钮：钉在右上角，鼠标悬停才现身（显隐与样式都在 viewer.css）。
+            sticky 而不是 absolute：.viewer-area 在混合模式下不是 relative，absolute 会跟着正文滚走-->
+        <div class="viewer-font-scale-bar">
+            <input class="viewer-font-scale-slider fonts"
+                   type="range"
+                   min="1"
+                   max="3"
+                   step="0.01"
+                   :value="viewerFontScale"
+                   :title="viewerFontScaleTitle"
+                   :aria-label="viewerFontScaleTitle"
+                   @input="previewViewerFontScaleFromSlider"
+                   @change="commitViewerFontScale">
+        </div>
         <div @click="customClickEvents">
             <div id="viewer-content">
                 <!--Generated HTML was injected here...-->
@@ -492,5 +541,33 @@ watch(() => tabManStore.tabList.get(tabManStore.currentOpenedPageId).get("isExis
 <style>
 * {
     word-break: break-all !important;
+}
+
+/* 阅读正文的排版宽度上限。
+   渲染主题里这里是 max-width:90%，90% 会跟着窗口一起放大：实测 2560 宽时正文一行
+   拉到 2259px（约 141 个中文字），读完要甩一次头。这里用 min() 再封一层 75rem（1200px，
+   约 75 个中文字一行，已经是长行的上限），窗口不宽时算出来仍然是 90%（观感不变），
+   只有窗口宽过约 1333px 才开始封顶并继续居中。想更严可以把 75rem 调到 60rem。
+
+   为什么写在非 scoped 的 <style> 里、还要带 #viewer-container 抬权重：
+   1) render() 是用 morphdom 整体替换 #viewer-content 的，morphdom 会把源节点上
+      没有的属性（包括 Vue 注入的 data-v-xxx 作用域标记）从目标节点摘掉，
+      所以 viewer.css 里 #viewer-content[data-v-xxx] 这种 scoped 规则首帧之后就是死规则
+      （实测计算样式取到的还是主题那条 90%）；
+   2) 主题样式是运行时 append 到 <head> 末尾的，同权重会压过打包进来的样式，
+      所以用两层 id 选择器（0,2,0 > 0,1,0）稳定压过，不动用 !important。
+   导出链路不受影响：打印页有 print.css 的 #viewer-content{max-width:100%!important} 兜着。
+
+   zoom 是「渲染区字体放大倍数」（渲染区右上角滑钮，存 viewer_font_scale）。用 zoom 而不是改基准字号：
+   各 viewer 主题里的字号、行高、间距、边框全是裸 px，em 推不动；transform: scale 又不回流，会把正文裁掉。
+   zoom 之后折行宽度是「可视行宽 / 倍数」，而百分比上限在 zoom 下可视宽度本来就不变，
+   所以只有定长的那截 75rem 要按倍数除回去 —— 除完放大只让字变大，屏幕上的行宽一格不动，
+   等价于浏览器的页面缩放。不除的话行宽会跟着倍数一起摊宽，观感就从「字变大」变成「版式变摊」。
+   这条规则同样必须在非 scoped 块里：zoom 加在 #viewer-content 自己身上，
+   morphdom 只换它的子树，样式表规则不会被摘，行内样式和 scoped 标记却会被摘。 */
+#viewer-container #viewer-content {
+    max-width: min(90%, calc(75rem / var(--viewer-font-scale, 1)));
+    margin-inline: auto;
+    zoom: var(--viewer-font-scale, 1);
 }
 </style>

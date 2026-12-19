@@ -1,4 +1,5 @@
 import {resolve} from "path";
+import {readFileSync} from "fs";
 import {defineConfig} from "electron-vite";
 import vue from "@vitejs/plugin-vue";
 import {contentMathjax} from "./src/main/themes/display_js/content_mathjax.js";
@@ -37,6 +38,28 @@ const amePrintMathjax = () => ({
     },
 });
 
+// 启动屏占位注释，见 src/renderer/splash.html
+const SPLASH_LOGO_PLACEHOLDER = "<!--AME:SPLASH-LOGO-->";
+
+// “Scott Smith Studio”标识在仓库里只有 resources/SSS.svg 一份来源：
+// 启动屏不注入 preload，拿不到任何路径，而应用外壳协议（media-protocol.js）又只允许读渲染产物目录，
+// 所以在这里把 SVG 原文内联进 splash.html。这样既不用把 logo 再拷一份进 out/renderer，
+// 也不用为它单独放行一条资源协议，代价只是启动页多 24KB，换来的是标识只有一处可改。
+const ameSplashLogo = () => ({
+    name: "ame-splash-logo",
+    transformIndexHtml: {
+        order: "pre",
+        handler(html) {
+            if (!html.includes(SPLASH_LOGO_PLACEHOLDER)) {
+                return html;
+            }
+            // XML 声明在 HTML 内联 SVG 里是多余的，顺手去掉，避免 HTML 解析器多看一眼
+            const svg = readFileSync(resolve("resources/SSS.svg"), "utf8").replace(/^\s*<\?xml[^>]*\?>\s*/, "");
+            return html.replace(SPLASH_LOGO_PLACEHOLDER, () => svg);
+        },
+    },
+});
+
 export default defineConfig({
     main: {
         build: {
@@ -60,6 +83,7 @@ export default defineConfig({
                 input: {
                     index: resolve("src/renderer/index.html"),
                     amePrint: resolve("src/renderer/ame-print.html"),
+                    splash: resolve("src/renderer/splash.html"),
                 },
             },
         },
@@ -68,7 +92,7 @@ export default defineConfig({
                 "@renderer": resolve("src/renderer/src"),
             },
         },
-        plugins: [vue(), amePrintMathjax()],
+        plugins: [vue(), amePrintMathjax(), ameSplashLogo()],
         worker: {
             format: "es",
         },

@@ -95,8 +95,8 @@ const sortHistory = computed(() => {
                 <div class="recent-file-title">
                     <div class="recent-file-title-body">
                         <div class="block"></div>
-                        <div style="width: 6px;"></div>
-                        <div style="font-weight: bold; font-size: 1.3rem;" id="history">
+                        <div style="width: calc(6px * var(--ui-font-scale));"></div>
+                        <div style="font-weight: bold; font-size: calc(1.3rem * var(--ui-font-scale));" id="history">
                             {{ i18nStore.langPackage[settingsManStore.lang].welcomePage.start }}
                         </div>
                     </div>
@@ -140,7 +140,7 @@ const sortHistory = computed(() => {
                                     p-id="5357" fill="#2c2c2c"></path>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">7-Zip</div>
                     </div>
                     <div class="powered-item">
@@ -179,7 +179,7 @@ const sortHistory = computed(() => {
                                 </g>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">Sqlite</div>
                     </div>
                     <div class="powered-item">
@@ -193,7 +193,7 @@ const sortHistory = computed(() => {
                                       data-v-434d909d=""></path>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">Vue.js</div>
                     </div>
                     <div class="powered-item">
@@ -205,7 +205,7 @@ const sortHistory = computed(() => {
                                     p-id="6001"></path>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">Electron</div>
                     </div>
                     <div class="powered-item">
@@ -217,7 +217,7 @@ const sortHistory = computed(() => {
                                     p-id="7819"></path>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">Markdown-It</div>
                     </div>
                     <div class="powered-item">
@@ -230,7 +230,7 @@ const sortHistory = computed(() => {
                                       d="M0 85.333h298.667v853.333H0V85.333zm1024 0v853.333H384V85.333h640zm-554.667 160h341.333v-64H469.333v64zm341.334 533.334H469.333v64h341.333l.001-64zm128-149.334H597.333v64h341.333l.001-64zm0-149.333H597.333v64h341.333l.001-64zm0-149.333H597.333v64h341.333l.001-64z"/>
                             </svg>
                         </div>
-                        <div style="width: 5px;"></div>
+                        <div style="width: calc(5px * var(--ui-font-scale));"></div>
                         <div class="powered-text">Monaco Editor</div>
                     </div>
                 </div>
@@ -242,8 +242,8 @@ const sortHistory = computed(() => {
                 <div class="recent-file-title">
                     <div class="recent-file-title-body">
                         <div class="block"></div>
-                        <div style="width: 6px;"></div>
-                        <div style="font-weight: bold; font-size: 1.3rem;" id="history">{{ i18nStore.langPackage[settingsManStore.lang].welcomePage.history.title }}</div>
+                        <div style="width: calc(6px * var(--ui-font-scale));"></div>
+                        <div style="font-weight: bold; font-size: calc(1.3rem * var(--ui-font-scale));" id="history">{{ i18nStore.langPackage[settingsManStore.lang].welcomePage.history.title }}</div>
                     </div>
                     <div id="clear" class="clear-all-history" v-if="recentFileHistoryList.length > 0" @click="deleteHistory('ALL')">
                         {{ i18nStore.langPackage[settingsManStore.lang].welcomePage.history.clearButton }}
@@ -260,7 +260,7 @@ const sortHistory = computed(() => {
                         <div class="file-info-block">
                             <!--File icon-->
                             <div>
-                                <svg style="width: 40px; height: 40px;" t="1748343387536" class="icon"
+                                <svg style="width: calc(40px * var(--ui-font-scale)); height: calc(40px * var(--ui-font-scale));" t="1748343387536" class="icon"
                                      viewBox="0 0 1024 1024"
                                      version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="11531" width="200"
                                      height="200">
@@ -271,7 +271,7 @@ const sortHistory = computed(() => {
                                         fill="#42b883"></path>
                                 </svg>
                             </div>
-                            <div style="width: 10px;"></div>
+                            <div style="width: calc(10px * var(--ui-font-scale));"></div>
                             <!--Info-->
                             <div>
                                 <div>
@@ -290,7 +290,7 @@ const sortHistory = computed(() => {
                         </div>
                         <!--Delete icon-->
                         <div style="cursor: pointer;" @click="deleteHistory(item.hsId)">
-                            <svg style="width: 30px; height: 30px;" t="1748343561453" class="icon"
+                            <svg style="width: calc(30px * var(--ui-font-scale)); height: calc(30px * var(--ui-font-scale));" t="1748343561453" class="icon"
                                  viewBox="0 0 1024 1024"
                                  version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="14232" width="200"
                                  height="200">

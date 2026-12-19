@@ -26,6 +26,14 @@ const mainMenuManStore = useMainMenuManStore();
 // data
 const quitConfirmDialog = ref(false);
 
+// 拖放打开文件：光标跨过窗口内任意子元素都会成对触发 dragenter/dragleave，
+// 靠深度计数判断“真的离开窗口了没有”，否则提示层会一路闪烁
+let dragDepth = 0;
+// 松手后“不支持此格式”这句话的收尾定时器
+let dragDropHideTimer = null;
+// 拖进来的是不认的格式时，这句话在屏幕上停多久（毫秒）
+const DRAG_DROP_UNSUPPORTED_MS = 1600;
+
 // data footer display export info
 const displayExportType = ref("");
 const displayExporting = ref(false);
@@ -89,6 +97,12 @@ onMounted(async () => {
         }
     });
 
+    // 拖放打开文件：注册在 window 上，欢迎页、编辑/渲染页、内置工具页乃至弹窗之上都能拖
+    window.addEventListener("dragenter", onWindowDragEnter);
+    window.addEventListener("dragover", onWindowDragOver);
+    window.addEventListener("dragleave", onWindowDragLeave);
+    window.addEventListener("drop", onWindowDrop);
+
     // 默认应用直接打开文件
     window.fileManPreload.defaultOpenFile((filePath) => {
         let fileName = filePath.split(/\\|\//).pop();
@@ -100,6 +114,74 @@ onMounted(async () => {
 });
 
 // methods
+// 只认操作系统拖进来的文件；编辑器里选中的文字、拖出的链接都不该弹出这层提示
+const isFileDrag = (event) => Array.from(event.dataTransfer?.types || []).includes("Files");
+
+// 取拖放文件的绝对路径：Electron 33 起 File.path 这个私有属性没了，只能走 webUtils；
+// 万一移植版没有这个能力就兜回旧的 file.path，两条路都拿不到就当这个文件不存在
+const droppedFilePathOf = (file) => {
+    let rawPath = "";
+    try {
+        rawPath = window.fileDropPreload.getPathForFile(file);
+    } catch (e) {
+        rawPath = typeof file.path === "string" ? file.path : "";
+    }
+    // Windows 拖进来的路径是反斜杠，AME内部一律按正斜杠处理路径（主进程靠 "/" 拆文件名）
+    return typeof rawPath === "string" ? rawPath.replaceAll("\\", "/") : "";
+};
+
+const hideDragDrop = () => {
+    if (dragDropHideTimer !== null) {
+        clearTimeout(dragDropHideTimer);
+        dragDropHideTimer = null;
+    }
+    ameLifecycleManStore.toggleDragDrop({'wantToOpen': false, 'unsupported': false});
+};
+
+const onWindowDragEnter = (event) => {
+    if (!isFileDrag(event)) {
+        return;
+    }
+    // 不拦下默认行为的话，松手时 Chromium 会直接把整个窗口导航到那个文件
+    event.preventDefault();
+    dragDepth += 1;
+    ameLifecycleManStore.toggleDragDrop({'wantToOpen': true, 'unsupported': false});
+};
+
+const onWindowDragOver = (event) => {
+    // dragover 必须一路 preventDefault，否则操作系统显示“禁止投放”且 drop 根本不会触发
+    if (isFileDrag(event)) {
+        event.preventDefault();
+    }
+};
+
+const onWindowDragLeave = (event) => {
+    if (!isFileDrag(event) || dragDepth === 0) {
+        return;
+    }
+    dragDepth -= 1;
+    if (dragDepth === 0) {
+        hideDragDrop();
+    }
+};
+
+const onWindowDrop = (event) => {
+    if (!isFileDrag(event)) {
+        return;
+    }
+    event.preventDefault();
+    dragDepth = 0;
+    const filePaths = Array.from(event.dataTransfer.files).map(droppedFilePathOf);
+    if (fileManStore.openDroppedFilesAction(filePaths)) {
+        // 文件已经交给打开链路（自带加载提示与mdz密码框），这层提示立刻收起
+        hideDragDrop();
+        return;
+    }
+    // 一个都认不了：把中间那句话换成“不支持此格式”，停一下再自己收起来
+    ameLifecycleManStore.toggleDragDrop({'wantToOpen': true, 'unsupported': true});
+    dragDropHideTimer = setTimeout(hideDragDrop, DRAG_DROP_UNSUPPORTED_MS);
+};
+
 const getHarmonyPerms = async () => {
     // 拿全4个必需权限后 isPermitted 为 true，弹窗随即自动收起
     await harmonyOSPermsStore.getHarmonyPerms();
@@ -262,16 +344,8 @@ const exportTo = (type, exportFilePath, pdfOptions = null) => {
 };
 
 const openPdfExportOptions = () => {
-    // 鸿蒙上 printToPDF 没有后端支撑，入口在模板里已经藏掉，这里是最后一道说明
-    if (harmonyOSPermsStore.isHarmonyOS) {
-        ameLifecycleManStore.autoTips({
-            wantToOpen: true,
-            kind: "tip",
-            tipLevel: "fail",
-            content: i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.unsupportedPlatform
-        });
-        return;
-    }
+    // HarmonyOS 也有导出PDF了，只是换成另一套方法（主进程逐页抓图再拼PDF），
+    // 入口不再按平台藏掉。走哪条链路在 exportPdfDocument() 里按 isHarmonyOS 分流
     ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'export'});
     ameLifecycleManStore.toggleModal({'wantToOpen': true, 'kind': 'export-pdf'});
 };
@@ -285,7 +359,10 @@ const confirmPdfExportOptions = () => {
         printBackground: pdfPrintBackground.value,
         footer: pdfFooter.value,
         outline: pdfOutline.value,
-        pageRanges: pdfPageRanges.value
+        pageRanges: pdfPageRanges.value,
+        // 渲染区字体放大倍数（右上角滑钮）：纸面上要跟屏幕上一致，所以一起交给主进程。
+        // 走 pdfOptions 这个既有的选项对象，preload 和两个 IPC handler 的签名都不用动
+        viewerFontScale: settingsManStore.viewerFontScale
     });
 };
 
@@ -299,16 +376,37 @@ const exportPdfDocument = async (htmlContent, exportFilePath, pdfOptions) => {
         const themeCss = await window.themesManPreload.getViewerTheme(
             settingsManStore.userSettings.ame_viewer_theme
         );
-        let res = await window.exportPreload.exportToPdf(
-            safeHtmlContent,
-            pdfOptions,
-            exportFilePath,
-            themeCss
-        );
+        // 两条独立链路：HarmonyOS 的 Electron 移植版没有 webContents.printToPDF() 的后端，
+        // 那边换成“逐页抓图 + 自己拼PDF”（export-pdf-harmony）；其余平台原路一个字不动
+        let res = harmonyOSPermsStore.isHarmonyOS
+            ? await window.exportPreload.exportToPdfOnHarmony(
+                safeHtmlContent,
+                pdfOptions,
+                exportFilePath,
+                themeCss
+            )
+            : await window.exportPreload.exportToPdf(
+                safeHtmlContent,
+                pdfOptions,
+                exportFilePath,
+                themeCss
+            );
         displayExporting.value = false;
         if (res.success) {
             ameLifecycleManStore.autoTips({wantToOpen: true, kind: "tip", tipLevel: "success", content: "导出成功/Export Successfully"});
         } else {
+            // 鸿蒙位图引擎缺能力时，主进程回的消息带 AME_HARMONY_PDF_UNSUPPORTED 前缀，
+            // 换成看得懂的本地化文案，别把英文堆栈甩给用户
+            if (typeof res.message === "string"
+                && res.message.startsWith("AME_HARMONY_PDF_UNSUPPORTED")) {
+                ameLifecycleManStore.autoTips({
+                    wantToOpen: true,
+                    kind: "tip",
+                    tipLevel: "fail",
+                    content: i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.unsupportedPlatform
+                });
+                return;
+            }
             ameLifecycleManStore.autoTips({wantToOpen: true, kind: "tip", tipLevel: "fail", content: `导出失败/Export Failed, ${res.message}`});
         }
     } catch (e) {
@@ -335,33 +433,42 @@ const vFocus = {
     <!--模态框背景-输入密码专用-->
     <div class="modal modal-pwd" id="pwd-modal"></div>
 
+    <!--拖放打开文件的全屏提示层：整窗任意界面拖入文件都会铺出来，中间只有一句话-->
+    <Transition>
+        <div v-if="ameLifecycleManStore.showDragDrop" class="drag-drop-overlay">
+            <p class="fonts drag-drop-text">{{ ameLifecycleManStore.dragDropUnsupported
+                ? i18nStore.langPackage[settingsManStore.lang].dialog.dragDrop.unsupportedFormat
+                : i18nStore.langPackage[settingsManStore.lang].dialog.dragDrop.dropToOpen }}</p>
+        </div>
+    </Transition>
+
     <!--打开mdz输入密码-->
     <div class="save-as-dialog fonts pwd-form" id="pwd-form">
         <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-            <div style="width: 25px; height: 25px; margin-right: 6px;">
+            <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                 <svg style="width: 100%; height: 100%;" t="1777183402322" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6683" width="200" height="200"><path d="M0 0h1024v1024H0z" fill="#FFFFFF" p-id="6684"></path><path d="M362.666667 896a234.666667 234.666667 0 0 1 0-469.333333h0.256a229.290667 229.290667 0 0 1 93.866666 20.053333l306.517334-306.346667a43.008 43.008 0 0 1 29.866666-12.373333H853.333333a42.666667 42.666667 0 0 1 42.666667 42.666667v106.666666a21.333333 21.333333 0 0 1-21.333333 21.333334h-79.786667a20.821333 20.821333 0 0 0-15.36 8.533333h-2.133333a32.213333 32.213333 0 0 0-9.386667 22.613333v75.093334a21.333333 21.333333 0 0 1-21.333333 21.333333h-75.946667a31.914667 31.914667 0 0 0-22.613333 9.386667l-11.050667 11.093333a32.085333 32.085333 0 0 0-9.386667 22.613333v30.72a43.008 43.008 0 0 1-12.373333 29.866667l-37.546667 37.504A234.666667 234.666667 0 0 1 362.666667 896z m-45.226667-274.773333a85.333333 85.333333 0 1 0 85.333333 85.333333 85.333333 85.333333 0 0 0-85.333333-85.333333z" p-id="6685" data-spm-anchor-id="a313x.search_index.0.i0.2d0b3a81DOzG8w" class="selected" fill="#42b883"></path></svg>
             </div>
             <div id="pwd-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em"></div>
         </div>
-        <div style="height: 15px;"></div>
+        <div style="height: calc(15px * var(--ui-font-scale));"></div>
         <div style="display: flex; flex-direction: column; width: 100%;">
             <div style="display: flex; flex-direction: column; width: 100%;">
                 <div class="wrapper-info fonts-info info-border info-bg">
-                    <div id="pwd-msg" style="margin-left: 5px;"></div>
+                    <div id="pwd-msg" style="margin-left: calc(5px * var(--ui-font-scale));"></div>
                 </div>
-                <div style="height: 15px;"></div>
+                <div style="height: calc(15px * var(--ui-font-scale));"></div>
                 <input class="save-as-input" type="password" placeholder="密码/Password" id="pwd-input">
             </div>
         </div>
 
-        <div style="height: 15px;"></div>
+        <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
         <div style="display: flex; flex-direction: column; width: 100%;">
             <!--按钮组-->
-            <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
-                <div id="pwd-cancel" class="confirm-dialog-cancel-button fonts" style="width: 60px;">取消/Cancel</div>
-                <div style="width: 10px;"></div>
-                <div id="pwd-ok" class="confirm-dialog-confirm-button fonts" style="width: 60px;">打开/Open</div>
+            <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
+                <div id="pwd-cancel" class="confirm-dialog-cancel-button fonts" style="width: calc(60px * var(--ui-font-scale));">取消/Cancel</div>
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
+                <div id="pwd-ok" class="confirm-dialog-confirm-button fonts" style="width: calc(60px * var(--ui-font-scale));">打开/Open</div>
             </div>
         </div>
     </div>
@@ -373,8 +480,8 @@ const vFocus = {
                 <div class="window">
                     <div
                         style="display: flex; flex-direction: row; align-items: center; -webkit-app-region: drag; width: 100%;">
-                        <div class="ame-circle" style="height: 26px; width: 26px;">
-                            <svg style="width: 26px; height: 26px;" width="100" height="100" viewBox="0 0 100 100"
+                        <div class="ame-circle" style="height: calc(26px * var(--ui-font-scale)); width: calc(26px * var(--ui-font-scale));">
+                            <svg style="width: calc(26px * var(--ui-font-scale)); height: calc(26px * var(--ui-font-scale));" width="100" height="100" viewBox="0 0 100 100"
                                  xmlns="http://w3.org">
                                 <!-- 外层容器控制整体匀速旋转 -->
                                 <g>
@@ -417,7 +524,7 @@ const vFocus = {
                             </svg>
 
                         </div>
-                        <div style="width: 20px;"></div>
+                        <div style="width: calc(20px * var(--ui-font-scale));"></div>
                         <div id="circle-loading-title" class="window-title fonts"
                              style="color: #555555; font-size: 1em;">{{ ameLifecycleManStore.loadingContent }}
                         </div>
@@ -434,8 +541,8 @@ const vFocus = {
                 <div class="window">
                     <div
                         style="display: flex; flex-direction: row; align-items: center; -webkit-app-region: drag; width: 100%;">
-                        <div class="ame-circle" style="height: 26px; width: 26px;">
-                            <svg v-if="ameLifecycleManStore.tLevel === 'success'" style="width: 26px; height: 26px;"
+                        <div class="ame-circle" style="height: calc(26px * var(--ui-font-scale)); width: calc(26px * var(--ui-font-scale));">
+                            <svg v-if="ameLifecycleManStore.tLevel === 'success'" style="width: calc(26px * var(--ui-font-scale)); height: calc(26px * var(--ui-font-scale));"
                                  t="1775527773905" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                  xmlns="http://www.w3.org/2000/svg" p-id="4825" width="200" height="200">
                                 <path
@@ -443,14 +550,14 @@ const vFocus = {
                                     p-id="4826" data-spm-anchor-id="a313x.search_index.0.i0.73623a81mIlQ8V"
                                     class="selected" fill="#42b883"></path>
                             </svg>
-                            <svg v-else-if="ameLifecycleManStore.tLevel === 'fail'" style="width: 26px; height: 26px;"
+                            <svg v-else-if="ameLifecycleManStore.tLevel === 'fail'" style="width: calc(26px * var(--ui-font-scale)); height: calc(26px * var(--ui-font-scale));"
                                  t="1775527938245" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                  xmlns="http://www.w3.org/2000/svg" p-id="5890" width="200" height="200">
                                 <path
                                     d="M512.697 75.445c-247.539 0-448.208 200.669-448.208 448.208 0 247.54 200.669 448.208 448.208 448.208 247.54 0 448.208-200.668 448.208-448.208 0-247.539-200.668-448.208-448.208-448.208zM690.686 657.208c12.265 12.274 12.265 32.171 0 44.427-12.283 12.274-32.171 12.274-44.453 0l-133.316-133.316-133.327 133.316c-12.274 12.274-32.161 12.274-44.445 0-12.265-12.256-12.265-32.153 0-44.427l133.335-133.353-133.335-133.317c-12.265-12.256-12.265-32.171 0-44.444 12.283-12.256 32.171-12.256 44.445 0l133.327 133.335 133.316-133.335c12.283-12.256 32.171-12.256 44.453 0 12.265 12.274 12.265 32.189 0 44.444l-133.335 133.317 133.335 133.353z"
                                     fill="#e7305b" p-id="5891"></path>
                             </svg>
-                            <svg v-else-if="ameLifecycleManStore.tLevel === 'info'" style="width: 26px; height: 26px;"
+                            <svg v-else-if="ameLifecycleManStore.tLevel === 'info'" style="width: calc(26px * var(--ui-font-scale)); height: calc(26px * var(--ui-font-scale));"
                                  t="1775536482406" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                  xmlns="http://www.w3.org/2000/svg" p-id="4788" width="200" height="200">
                                 <path d="M0 0h1024v1024H0z" fill="#FFFFFF" p-id="4789"></path>
@@ -460,7 +567,7 @@ const vFocus = {
                                     class="selected" fill="#42b883"></path>
                             </svg>
                         </div>
-                        <div style="width: 20px;"></div>
+                        <div style="width: calc(20px * var(--ui-font-scale));"></div>
                         <div id="circle-loading-title" class="window-title fonts"
                              style="color: #555555; font-size: 1em;">{{ ameLifecycleManStore.tipContent }}
                         </div>
@@ -474,7 +581,7 @@ const vFocus = {
         <!--确认提示（标签页关闭确认）-->
         <div v-if="tabManStore.showConfirm" class="confirm-dialog fonts">
             <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                     <svg style="width: 100%; height: 100%;" t="1775567305068" class="icon" viewBox="0 0 1315 1024"
                          version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5417" width="200" height="200">
                         <path
@@ -488,24 +595,24 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="font-weight: bold; color: #555555;">
                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmCloseTab.content }}
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; flex-direction: column; width: 100%;">
                 <!--按钮组-->
-                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
+                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
                     <div class="confirm-dialog-cancel-button fonts"
                          @click="tabManStore.confirmDialogInteractive(false)">
                         {{
                             i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmCloseTab.cancelButton
                         }}
                     </div>
-                    <div style="width: 10px;"></div>
+                    <div style="width: calc(10px * var(--ui-font-scale));"></div>
                     <div class="confirm-dialog-confirm-button fonts"
                          @click="tabManStore.confirmDialogInteractive(true)">
                         {{
@@ -521,7 +628,7 @@ const vFocus = {
         <!--确认提示（应用退出确认）-->
         <div v-if="quitConfirmDialog" class="confirm-dialog fonts">
             <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                     <svg style="width: 100%; height: 100%;" t="1775567305068" class="icon" viewBox="0 0 1315 1024"
                          version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5417" width="200" height="200">
                         <path
@@ -535,17 +642,17 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="font-weight: bold; color: #555555;">
                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmQuit.content }}
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; flex-direction: column; width: 100%;">
                 <!--按钮组-->
-                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
+                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
                     <div class="confirm-dialog-cancel-button fonts"
                          @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'none'});
                          quitConfirmDialog = !quitConfirmDialog;">
@@ -553,7 +660,7 @@ const vFocus = {
                             i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmQuit.cancelButton
                         }}
                     </div>
-                    <div style="width: 10px;"></div>
+                    <div style="width: calc(10px * var(--ui-font-scale));"></div>
                     <div class="confirm-dialog-confirm-button fonts" @click="forceQuit">
                         {{
                             i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmQuit.confirmButton
@@ -568,7 +675,7 @@ const vFocus = {
         <!--另存为提示-->
         <div v-if="ameLifecycleManStore.showSaveAs" class="save-as-dialog fonts">
             <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                     <svg t="1775874212869" class="icon" style="width: 100%; height: 100%;" viewBox="0 0 1024 1024"
                          version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5223" width="200" height="200">
                         <path
@@ -582,7 +689,7 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; flex-direction: column; width: 100%;">
 
@@ -590,7 +697,7 @@ const vFocus = {
                     <input @input="fileManStore.saveAsError = ''" v-focus class="save-as-input" style="flex: 0.65; width: 0;"
                            :placeholder="i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.saveNamePlaceholder"
                            v-model="saveName">
-                    <div style="width: 15px;"></div>
+                    <div style="width: calc(15px * var(--ui-font-scale));"></div>
                     <select class="save-as-input" @input="fileManStore.saveAsError = ''" id="ext" name="ext" style="flex: 1; width: 0;" v-model="saveExt">
                         <option value="mdz">
                             {{
@@ -608,33 +715,33 @@ const vFocus = {
                     </select>
                 </div>
 
-                <div style="height: 15px;"></div>
+                <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
                 <div style="display: flex; flex-direction: row; width: 100%;">
                     <input @input="fileManStore.saveAsError = ''" class="save-as-input" style="flex: 3; width: 0;"
                            :placeholder="i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.savePathPlaceholder"
                            v-model="savePath">
-                    <div style="width: 15px;"></div>
-                    <div class="confirm-dialog-confirm-button fonts" style="width: 70px;"
+                    <div style="width: calc(15px * var(--ui-font-scale));"></div>
+                    <div class="confirm-dialog-confirm-button fonts" style="width: calc(70px * var(--ui-font-scale));"
                          @click="getSavePathFromDialog">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.savePathChooseButton }}
                     </div>
                 </div>
 
-                <div style="height: 15px;"></div>
+                <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
                 <Transition>
                     <div style="display: flex; flex-direction: column; width: 100%;" v-if="saveExt === 'mdz'">
                         <div class="wrapper-info fonts-info info-border info-bg">
-                            <div id="info-donate-explain" style="margin-left: 5px;">
+                            <div id="info-donate-explain" style="margin-left: calc(5px * var(--ui-font-scale));">
                                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.attention }}
                             </div>
                         </div>
-                        <div style="height: 15px;"></div>
+                        <div style="height: calc(15px * var(--ui-font-scale));"></div>
                         <input @input="fileManStore.saveAsError = ''" class="save-as-input" type="password"
                                :placeholder="i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.savePasswordPlaceholder"
                                v-model="setPassword">
-                        <div style="height: 15px;"></div>
+                        <div style="height: calc(15px * var(--ui-font-scale));"></div>
                         <input class="save-as-input" type="password"
                                :placeholder="i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.savePasswordAgainPlaceholder"
                                v-model="setPasswordAgain">
@@ -643,20 +750,20 @@ const vFocus = {
             </div>
 
             <template v-if="fileManStore.saveAsError !== ''">
-                <div style="height: 15px;"></div>
+                <div style="height: calc(15px * var(--ui-font-scale));"></div>
                 <div style="font-weight: bold; color: red;">{{ fileManStore.saveAsError }}</div>
             </template>
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; flex-direction: column; width: 100%;">
                 <!--按钮组-->
-                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
-                    <div class="confirm-dialog-cancel-button fonts" style="width: 60px;"
+                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
+                    <div class="confirm-dialog-cancel-button fonts" style="width: calc(60px * var(--ui-font-scale));"
                          @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'save-as'})">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.cancelButton }}
                     </div>
-                    <div style="width: 10px;"></div>
-                    <div class="confirm-dialog-confirm-button fonts" style="width: 60px;"
+                    <div style="width: calc(10px * var(--ui-font-scale));"></div>
+                    <div class="confirm-dialog-confirm-button fonts" style="width: calc(60px * var(--ui-font-scale));"
                          @click="fileManStore.saveAsError = ''; fileManStore.directSaveAction(
                          [saveName, saveExt, savePath,
                          saveExt === 'mdz' ? setPassword : '', saveExt === 'mdz' ? setPasswordAgain : '']);">
@@ -674,29 +781,29 @@ const vFocus = {
             <div class="dialog-title-bar">
                 <div class="title3">
                     <div class="title3-block"></div>
-                    <div style="width: 8px"></div>
-                    <div style="font-weight: bold; font-size: 1.2rem;">
+                    <div style="width: calc(8px * var(--ui-font-scale))"></div>
+                    <div style="font-weight: bold; font-size: calc(1.2rem * var(--ui-font-scale));">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportForm.title }}
                     </div>
                 </div>
                 <div class="close" @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'export'});">
-                    <div style="font-size: 1.8rem; font-weight: bold;">×</div>
+                    <div style="font-size: calc(1.8rem * var(--ui-font-scale)); font-weight: bold;">×</div>
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
-            <div style="display: flex; flex-direction: row; justify-content: center; align-items: center; width: 100%;">
+            <div style="display: flex; flex-direction: row; justify-content: center; align-items: center; width: 100%; flex-wrap: wrap; row-gap: calc(16px * var(--ui-font-scale));">
                 <div class="export-option" @click="prepareExport('html')">
                     <div>
-                        <svg style="width: 100px; height: 100px;" t="1785388154043" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6650" width="200" height="200"><path d="M89.088 59.392l62.464 803.84c1.024 12.288 9.216 22.528 20.48 25.6L502.784 993.28c6.144 2.048 12.288 2.048 18.432 0l330.752-104.448c11.264-4.096 19.456-14.336 20.48-25.6l62.464-803.84c1.024-17.408-12.288-31.744-29.696-31.744H118.784c-17.408 0-31.744 14.336-29.696 31.744z" fill="#FC490B" p-id="6651"></path><path d="M774.144 309.248h-409.6l12.288 113.664h388.096l-25.6 325.632-227.328 71.68-227.328-71.68-13.312-169.984h118.784v82.944l124.928 33.792 123.904-33.792 10.24-132.096H267.264L241.664 204.8h540.672z" fill="#FFFFFF" p-id="6652"></path></svg>
+                        <svg style="width: calc(100px * var(--ui-font-scale)); height: calc(100px * var(--ui-font-scale));" t="1785388154043" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6650" width="200" height="200"><path d="M89.088 59.392l62.464 803.84c1.024 12.288 9.216 22.528 20.48 25.6L502.784 993.28c6.144 2.048 12.288 2.048 18.432 0l330.752-104.448c11.264-4.096 19.456-14.336 20.48-25.6l62.464-803.84c1.024-17.408-12.288-31.744-29.696-31.744H118.784c-17.408 0-31.744 14.336-29.696 31.744z" fill="#FC490B" p-id="6651"></path><path d="M774.144 309.248h-409.6l12.288 113.664h388.096l-25.6 325.632-227.328 71.68-227.328-71.68-13.312-169.984h118.784v82.944l124.928 33.792 123.904-33.792 10.24-132.096H267.264L241.664 204.8h540.672z" fill="#FFFFFF" p-id="6652"></path></svg>
                     </div>
                     <div>{{i18nStore.langPackage[settingsManStore.lang].dialog.exportForm.saveAs}}HTML</div>
                 </div>
-                <div v-if="!harmonyOSPermsStore.isHarmonyOS" style="width: 100px;"></div>
-                <div v-if="!harmonyOSPermsStore.isHarmonyOS" class="export-option" @click="openPdfExportOptions()">
+                <div style="width: calc(100px * var(--ui-font-scale));"></div>
+                <div class="export-option" @click="openPdfExportOptions()">
                     <div>
-                        <svg style="width: 100px; height: 100px;" t="1785388202606" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8601" width="200" height="200"><path d="M179 64h468.5l223 225.5V935c0 13.807-11.193 25-25 25H179c-13.807 0-25-11.193-25-25V89c0-13.807 11.193-25 25-25z" fill="#FF4867" p-id="8602"></path><path d="M647.5 64v200.5c0 13.807 11.193 25 25 25h198L647.5 64z" fill="#FF97A9" p-id="8603"></path><path d="M691.919 812c-44.4 0-84.22-76.189-105.17-125.732-35.243-14.71-74.092-28.45-111.831-37.331-33.022 21.788-89.214 54.4-132.365 54.4-26.778 0-46.064-13.461-53.14-36.914-5.411-19.29-0.832-32.613 4.995-39.83 11.377-15.543 34.825-23.453 69.929-23.453 28.443 0 64.517 4.996 104.754 14.71 25.945-18.457 52.307-39.829 75.756-62.45-10.406-49.404-21.784-129.479 7.076-166.393 14.29-17.625 36.074-23.454 62.436-15.543 28.86 8.326 39.82 25.951 43.15 39.829 12.21 48.155-43.15 113.103-80.473 151.267 8.325 33.029 19.286 67.862 32.606 99.78 53.556 23.87 117.24 59.536 124.456 98.394 2.913 13.461-1.249 25.951-12.21 36.915-9.435 7.771-19.425 12.351-29.97 12.351zM652 728c9.768 21.74 19.081 32 23.99 32 0.76 0 1.823-0.333 3.341-1.664 1.822-1.996 1.822-3.327 1.518-4.547-1.012-5.713-9.262-15.085-28.849-25.789z m-281.922-88c-15.62 0-19.913 3.774-21.22 5.535-0.373 0.566-1.493 2.264-0.373 6.666 0.933 3.774 3.547 7.799 11.636 7.799 10.143 0 24.829-5.723 41.879-15.975-12.196-2.704-22.962-4.025-31.922-4.025zM523 620.582c9.333 2.6 19.01 5.951 28 9.418-3.264-8.551-5.898-17.449-8.13-26A629.121 629.121 0 0 1 523 620.582zM588.966 433c-3.32 0-5.649 1.229-7.745 3.511-6.173 7.783-6.872 27.386-2.097 52.489 18.111-19.427 27.953-37.275 25.507-46.813-0.35-1.404-1.398-5.676-9.842-8.134-2.33-0.702-4.076-1.053-5.823-1.053z" fill="#FFFFFF" p-id="8604"></path></svg>
+                        <svg style="width: calc(100px * var(--ui-font-scale)); height: calc(100px * var(--ui-font-scale));" t="1785388202606" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8601" width="200" height="200"><path d="M179 64h468.5l223 225.5V935c0 13.807-11.193 25-25 25H179c-13.807 0-25-11.193-25-25V89c0-13.807 11.193-25 25-25z" fill="#FF4867" p-id="8602"></path><path d="M647.5 64v200.5c0 13.807 11.193 25 25 25h198L647.5 64z" fill="#FF97A9" p-id="8603"></path><path d="M691.919 812c-44.4 0-84.22-76.189-105.17-125.732-35.243-14.71-74.092-28.45-111.831-37.331-33.022 21.788-89.214 54.4-132.365 54.4-26.778 0-46.064-13.461-53.14-36.914-5.411-19.29-0.832-32.613 4.995-39.83 11.377-15.543 34.825-23.453 69.929-23.453 28.443 0 64.517 4.996 104.754 14.71 25.945-18.457 52.307-39.829 75.756-62.45-10.406-49.404-21.784-129.479 7.076-166.393 14.29-17.625 36.074-23.454 62.436-15.543 28.86 8.326 39.82 25.951 43.15 39.829 12.21 48.155-43.15 113.103-80.473 151.267 8.325 33.029 19.286 67.862 32.606 99.78 53.556 23.87 117.24 59.536 124.456 98.394 2.913 13.461-1.249 25.951-12.21 36.915-9.435 7.771-19.425 12.351-29.97 12.351zM652 728c9.768 21.74 19.081 32 23.99 32 0.76 0 1.823-0.333 3.341-1.664 1.822-1.996 1.822-3.327 1.518-4.547-1.012-5.713-9.262-15.085-28.849-25.789z m-281.922-88c-15.62 0-19.913 3.774-21.22 5.535-0.373 0.566-1.493 2.264-0.373 6.666 0.933 3.774 3.547 7.799 11.636 7.799 10.143 0 24.829-5.723 41.879-15.975-12.196-2.704-22.962-4.025-31.922-4.025zM523 620.582c9.333 2.6 19.01 5.951 28 9.418-3.264-8.551-5.898-17.449-8.13-26A629.121 629.121 0 0 1 523 620.582zM588.966 433c-3.32 0-5.649 1.229-7.745 3.511-6.173 7.783-6.872 27.386-2.097 52.489 18.111-19.427 27.953-37.275 25.507-46.813-0.35-1.404-1.398-5.676-9.842-8.134-2.33-0.702-4.076-1.053-5.823-1.053z" fill="#FFFFFF" p-id="8604"></path></svg>
                     </div>
                     <div>{{i18nStore.langPackage[settingsManStore.lang].dialog.exportForm.saveAs}}PDF</div>
                 </div>
@@ -711,17 +818,24 @@ const vFocus = {
             <div class="dialog-title-bar">
                 <div class="title3">
                     <div class="title3-block"></div>
-                    <div style="width: 8px"></div>
-                    <div style="font-weight: bold; font-size: 1.2rem;">
+                    <div style="width: calc(8px * var(--ui-font-scale))"></div>
+                    <div style="font-weight: bold; font-size: calc(1.2rem * var(--ui-font-scale));">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.title }}
                     </div>
                 </div>
                 <div class="close" @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'export-pdf'});">
-                    <div style="font-size: 1.8rem; font-weight: bold;">×</div>
+                    <div style="font-size: calc(1.8rem * var(--ui-font-scale)); font-weight: bold;">×</div>
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
+
+            <!--HarmonyOS 走的是逐页抓图的位图PDF，跟矢量链路的能力集不一样，先把话说在前面-->
+            <div v-if="harmonyOSPermsStore.isHarmonyOS" class="pdf-harmony-tip">
+                {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.harmonyTip }}
+            </div>
+
+            <div v-if="harmonyOSPermsStore.isHarmonyOS" style="height: calc(12px * var(--ui-font-scale));"></div>
 
             <div class="pdf-options-row">
                 <div class="pdf-options-label">
@@ -736,7 +850,7 @@ const vFocus = {
                     <option value="Legal">Legal</option>
                     <option value="Tabloid">Tabloid</option>
                 </select>
-                <div style="width: 10px;"></div>
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
                 <select class="save-as-input" style="flex: 1; width: 0;" v-model="pdfLandscape">
                     <option :value="false">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.portrait }}
@@ -776,7 +890,9 @@ const vFocus = {
                        v-model="pdfPageRanges">
             </div>
 
-            <label class="pdf-options-row">
+            <!--“打印背景”与“目录大纲”是 printToPDF 才有的能力，
+                鸿蒙位图链路一个抓的就是屏幕上的像素、一个没有矢量大纲，所以直接不给，而不是给了不生效-->
+            <label v-if="!harmonyOSPermsStore.isHarmonyOS" class="pdf-options-row">
                 <div class="pdf-options-label">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.background }}
                 </div>
@@ -790,23 +906,23 @@ const vFocus = {
                 <input type="checkbox" class="pdf-options-checkbox" v-model="pdfFooter">
             </label>
 
-            <label class="pdf-options-row">
+            <label v-if="!harmonyOSPermsStore.isHarmonyOS" class="pdf-options-row">
                 <div class="pdf-options-label">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.outline }}
                 </div>
                 <input type="checkbox" class="pdf-options-checkbox" v-model="pdfOutline">
             </label>
 
-            <div style="height: 5px;"></div>
+            <div style="height: calc(5px * var(--ui-font-scale));"></div>
 
             <!--按钮组-->
-            <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
-                <div class="confirm-dialog-cancel-button fonts" style="width: 60px;"
+            <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
+                <div class="confirm-dialog-cancel-button fonts" style="width: calc(60px * var(--ui-font-scale));"
                      @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'export-pdf'})">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.cancelButton }}
                 </div>
-                <div style="width: 10px;"></div>
-                <div class="confirm-dialog-confirm-button fonts" style="width: 110px;" @click="confirmPdfExportOptions()">
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
+                <div class="confirm-dialog-confirm-button fonts" style="width: calc(110px * var(--ui-font-scale));" @click="confirmPdfExportOptions()">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.exportPdfForm.exportButton }}
                 </div>
             </div>
@@ -817,7 +933,7 @@ const vFocus = {
     <Transition>
         <div v-if="ameLifecycleManStore.showDonate" class="fonts donate">
             <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                     <svg t="1761963431709" style="width: 100%; height: 100%;" class="icon" viewBox="0 0 1024 1024"
                          version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4628" width="200" height="200">
                         <path
@@ -830,10 +946,10 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div class="wrapper-info fonts-info info-border info-bg">
-                <svg style="width: 36px; height: 36px;" t="1661061891516" class="icon" viewBox="0 0 1024 1024"
+                <svg style="width: calc(36px * var(--ui-font-scale)); height: calc(36px * var(--ui-font-scale));" t="1661061891516" class="icon" viewBox="0 0 1024 1024"
                      version="1.1"
                      xmlns="http://www.w3.org/2000/svg"
                      p-id="2381" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200">
@@ -845,7 +961,7 @@ const vFocus = {
                         d="M512 352m-53.333333 0a53.333333 53.333333 0 1 0 106.666666 0 53.333333 53.333333 0 1 0-106.666666 0Z"
                         fill="#FFFFFF" p-id="2384"></path>
                 </svg>
-                <div id="info-donate-explain" style="margin-left: 5px;">
+                <div id="info-donate-explain" style="margin-left: calc(5px * var(--ui-font-scale));">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.donate.info }}
                 </div>
             </div>
@@ -858,12 +974,74 @@ const vFocus = {
                     </div>
                 </div>
                 <!--按钮组-->
-                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end;">
+                <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
                     <div class="donate-close-button fonts"
                          @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'donate'})">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.donate.closeButton }}
                     </div>
                 </div>
+            </div>
+        </div>
+    </Transition>
+
+    <!--文件属性-->
+    <Transition>
+        <div v-if="ameLifecycleManStore.showFileProperties" class="save-as-dialog file-props-dialog fonts">
+            <!--标题和关闭按钮-->
+            <div class="dialog-title-bar">
+                <div class="title3">
+                    <div class="title3-block"></div>
+                    <div style="width: calc(8px * var(--ui-font-scale))"></div>
+                    <div style="font-weight: bold; font-size: calc(1.2rem * var(--ui-font-scale));">
+                        {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.title }}
+                    </div>
+                </div>
+                <div class="close"
+                     @click="ameLifecycleManStore.toggleModal({'wantToOpen': false, 'kind': 'file-properties'});">
+                    <div style="font-size: calc(1.8rem * var(--ui-font-scale)); font-weight: bold;">×</div>
+                </div>
+            </div>
+
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
+
+            <div class="file-props-item">
+                <div class="file-props-label">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.fileName }}
+                </div>
+                <div class="file-props-value">{{ fileManStore.fileProperties.fileName }}</div>
+            </div>
+
+            <div class="file-props-item">
+                <div class="file-props-label">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.filePath }}
+                </div>
+                <div class="file-props-value file-props-path">
+                    <div class="file-props-path-text">{{ fileManStore.fileProperties.filePath }}</div>
+                    <div class="file-props-buttons">
+                        <div class="confirm-dialog-cancel-button fonts"
+                             @click="fileManStore.openFileDirectoryAction()">
+                            {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.openPathButton }}
+                        </div>
+                        <div class="confirm-dialog-confirm-button fonts"
+                             @click="fileManStore.copyFilePathAction()">
+                            {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.copyPathButton }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="file-props-item">
+                <div class="file-props-label">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.fileSize }}
+                </div>
+                <div class="file-props-value">{{ fileManStore.fileProperties.fileSize }}</div>
+            </div>
+
+            <div class="file-props-item">
+                <div class="file-props-label">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.fileProperties.modifiedTime }}
+                </div>
+                <div class="file-props-value">{{ fileManStore.fileProperties.modifiedTime }}</div>
             </div>
         </div>
     </Transition>
@@ -875,13 +1053,13 @@ const vFocus = {
             <div class="dialog-title-bar">
                 <div class="title3">
                     <div class="title3-block"></div>
-                    <div style="width: 8px"></div>
-                    <div style="font-weight: bold; font-size: 1.2rem;">
+                    <div style="width: calc(8px * var(--ui-font-scale))"></div>
+                    <div style="font-weight: bold; font-size: calc(1.2rem * var(--ui-font-scale));">
                         {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.title }}
                     </div>
                 </div>
                 <div class="close" @click="closeMediaPreview">
-                    <div style="font-size: 1.8rem; font-weight: bold;">×</div>
+                    <div style="font-size: calc(1.8rem * var(--ui-font-scale)); font-weight: bold;">×</div>
                 </div>
             </div>
             <!--文件预览区域-->
@@ -899,7 +1077,7 @@ const vFocus = {
     <Transition>
         <div v-if="harmonyOSPermsStore.shouldAskPerms" class="confirm-dialog fonts">
             <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
-                <div style="width: 25px; height: 25px; margin-right: 6px;">
+                <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
                     <svg style="width: 100%; height: 100%;" viewBox="0 0 1024 1024"
                          xmlns="http://www.w3.org/2000/svg">
                         <path d="M512 96l320 112v256c0 208-136 392-320 448-184-56-320-240-320-448V208l320-112z"
@@ -915,17 +1093,17 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 15px;"></div>
+            <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; flex-direction: column; width: 100%;">
                 <!--蓝色警示，与mdz保存设密码的说明同款样式-->
                 <div class="wrapper-info fonts-info info-border info-bg">
-                    <div class="harmony-perms-warning" style="margin-left: 5px;">
+                    <div class="harmony-perms-warning" style="margin-left: calc(5px * var(--ui-font-scale));">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.warning }}
                     </div>
                 </div>
 
-                <div style="height: 15px;"></div>
+                <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
                 <div v-for="(perm, index) in i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.permList"
                      :key="index" class="harmony-perms-item">
@@ -934,7 +1112,7 @@ const vFocus = {
                 </div>
             </div>
 
-            <div style="height: 20px;"></div>
+            <div style="height: calc(20px * var(--ui-font-scale));"></div>
 
             <div style="display: flex; width: 100%;">
                 <div class="confirm-dialog-confirm-button fonts harmony-perms-button" @click="getHarmonyPerms()">
@@ -968,21 +1146,21 @@ const vFocus = {
     flex-direction: row;
     align-items: center;
     width: 100%;
-    min-height: 32px;
+    min-height: calc(32px * var(--ui-font-scale));
 }
 
 .harmony-perms-index {
     flex: none;
-    width: 20px;
-    height: 20px;
-    margin-right: 10px;
+    width: calc(20px * var(--ui-font-scale));
+    height: calc(20px * var(--ui-font-scale));
+    margin-right: calc(10px * var(--ui-font-scale));
     border-radius: 50%;
     background-color: #42b883;
     color: white;
-    font-size: 12px;
+    font-size: calc(12px * var(--ui-font-scale));
     font-weight: bold;
     text-align: center;
-    line-height: 20px;
+    line-height: calc(20px * var(--ui-font-scale));
 }
 
 .harmony-perms-text {

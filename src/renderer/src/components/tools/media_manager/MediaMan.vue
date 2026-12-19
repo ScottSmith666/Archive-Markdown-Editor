@@ -151,7 +151,7 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
         <div class="media-manager">
             <div class="title1">
                 <div class="title1-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h1>
                     {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.tabTitle }}
                 </h1>
@@ -159,7 +159,7 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
 
             <div class="title2">
                 <div class="title2-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h2>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.targetMdz }}</h2>
             </div>
 
@@ -182,7 +182,7 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
 
             <div class="title2">
                 <div class="title2-block"></div>
-                <div style="width: 8px"></div>
+                <div style="width: calc(8px * var(--ui-font-scale))"></div>
                 <h2>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.mediaList }}</h2>
             </div>
 
@@ -196,7 +196,7 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
                 <div v-if="chosenMdzPageID !== 'NULL'">
                     <div class="title3">
                         <div class="title3-block"></div>
-                        <div style="width: 8px"></div>
+                        <div style="width: calc(8px * var(--ui-font-scale))"></div>
                         <h3>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.mediaFileListed[0] }}{{ getMdzPathByPageID(chosenMdzPageID) }}{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.mediaFileListed[1] }}</h3>
                     </div>
 
@@ -210,11 +210,11 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
                                 {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.addMedia }}
                             </div><!--插入媒体文件按钮-->
                         </div>
-                        <div style="height: 5px;"></div>
+                        <div style="height: calc(5px * var(--ui-font-scale));"></div>
                         <div class="block-line"></div>
                     </div>
                     <div v-if="searchMediaFileName(mediaListInMdz, keyWord).length === 0"
-                         style="color: #6a737d; line-height: 25px; width: 100%; text-align: center;">
+                         style="color: #6a737d; line-height: calc(25px * var(--ui-font-scale)); width: 100%; text-align: center;">
                         {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.searchNoResult }}
                     </div>
                     <div v-else>
@@ -226,18 +226,18 @@ watch(chosenMdzPageID, async (newVal, oldVal) => {
                                     <svg v-else-if="commonExtsStore.audioExts.includes(item.split('.').pop().toLowerCase())" t="1783735207526" class="icon record-icon audio-" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="8026" width="200" height="200"><path d="M512 512m-512 0a512 512 0 1 0 1024 0 512 512 0 1 0-1024 0Z" fill="#42b983" p-id="8027" data-spm-anchor-id="a313x.search_index.0.i14.41e13a812AtRJy" class="selected"></path><path d="M512 665.6c-90.2784 0-164.9536-66.752-177.3824-153.6H386.56c11.8656 58.432 63.5136 102.4 125.44 102.4 61.9264 0 113.5744-43.968 125.44-102.4h51.9424c-12.416 86.848-87.104 153.6-177.3824 153.6z" fill="#FFFFFF" p-id="8028"></path><path d="M512 307.2a76.8 76.8 0 0 1 76.8 76.8v102.4a76.8 76.8 0 1 1-153.6 0v-102.4a76.8 76.8 0 0 1 76.8-76.8z m0 51.2a25.6 25.6 0 0 0-25.536 23.68L486.4 384v102.4a25.6 25.6 0 0 0 51.136 1.92L537.6 486.4v-102.4a25.6 25.6 0 0 0-25.6-25.6z" fill="#FFFFFF" p-id="8029"></path><path d="M486.4 627.2h51.2v89.6h-51.2z" fill="#FFFFFF" p-id="8030"></path></svg>
                                     <svg v-else-if="commonExtsStore.imageExts.includes(item.split('.').pop().toLowerCase())" t="1783734978963" class="icon record-icon image-" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6564" width="200" height="200"><path d="M512 42.666667c259.2 0 469.333333 210.133333 469.333333 469.333333s-210.133333 469.333333-469.333333 469.333333S42.666667 771.2 42.666667 512 252.8 42.666667 512 42.666667z m0 64C288.149333 106.666667 106.666667 288.149333 106.666667 512c0 70.784 18.133333 137.344 50.048 195.264l216.384-197.546667a32 32 0 0 1 38.485333-3.541333l2.517333 1.728 158.72 121.386667 297.557334-306.837334C802.346667 194.133333 667.392 106.666667 512 106.666667z m138.666667 181.333333a64 64 0 1 1 0 128 64 64 0 0 1 0-128z" fill="#42b983" p-id="6565" data-spm-anchor-id="a313x.search_index.0.i6.41e13a812AtRJy" class="selected"></path></svg>
                                     <svg v-else t="1783735033353" class="icon record-icon file-" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6884" width="200" height="200"><path d="M512 63C264 63 63 264 63 512s201 449 449 449 449-201 449-449S760 63 512 63z m239.46 669.76H272.54V310h230l21.15 37.42h139.05c38.61 0 70 25.18 70 56.13V428h-29.91v-24.5c0-14.2-18.36-26.2-40.09-26.2H540.61l28.67 50.7h182.18z" fill="#42b983" p-id="6885" data-spm-anchor-id="a313x.search_index.0.i10.41e13a812AtRJy" class=""></path><path d="M485.05 339.88H302.46v362.94h419.08V457.9H551.81l-66.76-118.02z" fill="#42b983" p-id="6886" data-spm-anchor-id="a313x.search_index.0.i9.41e13a812AtRJy" class=""></path></svg>
-                                    <div style="width: 10px;"></div>
-                                    <div>{{ item }}</div>
+                                    <div style="width: calc(10px * var(--ui-font-scale));"></div>
+                                    <div class="media-file-name">{{ item }}</div>
                                 </div>
                                 <div v-if="displayConfirmDeleteMedia && currentClickedFileName === item" class="media-button-group">
                                     <div>
                                         {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.deleteConfirm.question }}
                                     </div>
-                                    <div style="width: 15px;"></div>
+                                    <div style="width: calc(15px * var(--ui-font-scale));"></div>
                                     <div style="color: #b41d23; cursor: pointer;" @click="deleteMediaInMdz(item, mdzMediaHome + '/' + item)">
                                         {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.deleteConfirm.yes }}
                                     </div>
-                                    <div style="width: 15px;"></div>
+                                    <div style="width: calc(15px * var(--ui-font-scale));"></div>
                                     <div style="color: var(--main-color); cursor: pointer;" @click="displayConfirmDeleteMedia = false;">
                                         {{ i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.deleteConfirm.no }}
                                     </div>

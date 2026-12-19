@@ -26,7 +26,9 @@ import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/find
 // import monaco editor themes
 import Themes from '../../../../../libs/third_party/monaco-editor-themes';
 
+import { effectScope, watch } from "vue";
 import { useSettingsManStore } from "../../store/settings-man";
+import { getSuggestMetrics } from "../../monaco-widget-scale.js";
 
 // 每种语言对应一个常驻编辑器实例（标签页切换时组件会重挂，实例复用才能保留撤销栈与滚动位置）
 const editorRegistry = new Map();
@@ -769,10 +771,38 @@ const registerToolLanguageOnce = (language) => {
 };
 
 // ------------------------------------------------------- 编辑器实例生命周期
+// 界面放大倍数一改，常驻的工具编辑器也立刻刷新补全弹窗。编辑器实例是常驻复用的，所以只挂一次监听；
+// 这里必须用脱离组件的 effectScope：开工具页签时 applyToolEditorOptions 是在组件生命周期里被调的，
+// 直接 watch 会被算进那个组件的作用域，页签一关监听就被 Vue 停掉，之后再调倍数就不生效了。
+// 注意 effectScope() 返回的作用域对象只有 run/stop，没有 watch：watch 要从 vue 直接取，
+// 再放进 scope.run() 里建，才会挂到这个脱离组件的作用域上。写成 effectScope().watch() 会当场抛
+// "watch is not a function"，把工具编辑器的初始化整段打断（示例内容没写进 model、标签页也切不动/关不掉）
+let suggestScaleScope = null;
+const watchToolEditorSuggestScale = (settingsManStore) => {
+    if (suggestScaleScope !== null) {
+        return;
+    }
+    suggestScaleScope = effectScope(true);
+    suggestScaleScope.run(() => {
+        watch(() => settingsManStore.uiFontScale, () => {
+            const metrics = getSuggestMetrics(
+                Number(settingsManStore.userSettings.editor_font_size),
+                settingsManStore.uiFontScale
+            );
+            editorRegistry.forEach((entry) => entry.editor.updateOptions(metrics));
+        });
+    });
+};
 
 const applyToolEditorOptions = (editor) => {
     const settingsManStore = useSettingsManStore();
     const userSettings = settingsManStore.userSettings;
+    watchToolEditorSuggestScale(settingsManStore);
+    // 补全弹窗的字号和行高是 Monaco 在 JS 里算好后写成行内样式的，CSS 顶不动，只能用选项跟着界面倍数放大
+    const suggestMetrics = getSuggestMetrics(
+        Number(userSettings.editor_font_size),
+        settingsManStore.uiFontScale
+    );
     editor.updateOptions({
         contextmenu: true,
         automaticLayout: false,
@@ -782,6 +812,7 @@ const applyToolEditorOptions = (editor) => {
 
         tabSize: Number(userSettings.editor_tab_size),
         fontSize: Number(userSettings.editor_font_size),
+        ...suggestMetrics,
         lineNumbers: userSettings.enable_line_num,
         folding: userSettings.enable_code_fold === 1,
         wordWrap: userSettings.enable_auto_wrap_line,

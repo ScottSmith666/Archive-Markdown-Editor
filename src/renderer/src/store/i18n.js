@@ -21,12 +21,14 @@ export const useI18nStore = defineStore('i18n',  {
                                 "export": '导出...',
                                 "close": '关闭',
                                 "exitAME": '退出AME',
+                                "fileProperties": '文件属性',
                             },
                         },
                         "edit": {
                             'mainCaption': '编辑',
                             'subCaptions': {
                                 "settings": '设置...',
+                                "find": '查找',
                             },
                         },
                         "view": {
@@ -51,6 +53,7 @@ export const useI18nStore = defineStore('i18n',  {
                             'subCaptions': {
                                 "welcome": '欢迎...',
                                 "about": '关于AME...',
+                                "helpDocs": '帮助文档',
                                 "usage": 'AME使用指南...',
                                 "syntax": 'Markdown语法学习...',
                                 "latexSyntax": 'LaTeX语法学习...',
@@ -81,6 +84,9 @@ export const useI18nStore = defineStore('i18n',  {
                             "addExample": '添加示例语句'
                         },
                     },
+                    "viewer": {
+                        "fontScale": '渲染区字体放大倍数（拖动右上角滑钮，1~3）',
+                    },
                     "dialog": {
                         "activeTip": {
                             "userCancelOpen": '用户已取消打开文件',
@@ -92,6 +98,10 @@ export const useI18nStore = defineStore('i18n',  {
                             "cancelExport": '用户已取消导出',
                             "saveFailed": '保存失败，请马上直接关闭文件以回滚到您上次保存的状态',
                             "cannotAddExportMission": '后台仍有导出任务正在运行，无法开始本次的导出任务',
+                        },
+                        "dragDrop": {
+                            "dropToOpen": '拖入文件以打开',
+                            "unsupportedFormat": 'AME不支持此格式',
                         },
                         "loading": {
                             "open": '正在打开文件...',
@@ -149,6 +159,21 @@ export const useI18nStore = defineStore('i18n',  {
                             "pageRangesPlaceholder": '例如 1-5, 8, 11-13；留空为全部',
                             "exportButton": '开始导出',
                             "unsupportedPlatform": '当前系统暂不支持导出PDF',
+                            "harmonyTip": 'HarmonyOS 版逐页成像后拼合PDF：文字不可选中与搜索，文件体积也更大；页码范围按排版后的页序取页。',
+                        },
+                        "fileProperties": {
+                            "title": '文件属性',
+                            "fileName": '文件名',
+                            "filePath": '所在路径',
+                            "fileSize": '文件大小',
+                            "modifiedTime": '修改时间',
+                            "openPathButton": '打开路径',
+                            "copyPathButton": '复制路径',
+                            "copySuccess": '文件路径已复制到剪贴板',
+                            "copyFailed": '复制文件路径失败：',
+                            "openPathFailed": '打开文件所在路径失败：',
+                            "noPathToOpen": '当前文档还没有保存，没有可查看的文件路径',
+                            "statFailed": '读取文件属性失败：',
                         },
                         "saveForm": {
                             "fileNameRequired": '保存失败，请填写文件名！',
@@ -202,6 +227,12 @@ export const useI18nStore = defineStore('i18n',  {
                                 "viewerThemes": '预览区主题设置',
                                 "editorThemes": '编辑区主题设置',
                                 "customThemes": '前往自定义主题...',
+                            },
+                        },
+                        "appearance": {
+                            "mainCaption": '外观',
+                            "subCaptions": {
+                                "uiFontScale": '界面字体放大倍数（1~3，支持1.5等小数）',
                             },
                         },
                         "editor": {
@@ -410,12 +441,14 @@ export const useI18nStore = defineStore('i18n',  {
                                 "export": '匯出',
                                 "close": '關閉',
                                 "exitAME": '退出AME',
+                                "fileProperties": '文件屬性',
                             },
                         },
                         "edit": {
                             'mainCaption': '編輯',
                             'subCaptions': {
                                 "settings": '設定...',
+                                "find": '尋找',
                             },
                         },
                         "view": {
@@ -440,6 +473,7 @@ export const useI18nStore = defineStore('i18n',  {
                             'subCaptions': {
                                 "welcome": '歡迎...',
                                 "about": '關於AME...',
+                                "helpDocs": '幫助文件',
                                 "usage": 'AME使用指南...',
                                 "syntax": 'Markdown語法學習...',
                                 "latexSyntax": 'LaTeX語法學習...',
@@ -470,6 +504,9 @@ export const useI18nStore = defineStore('i18n',  {
                             "addExample": '新增範例語句'
                         },
                     },
+                    "viewer": {
+                        "fontScale": '渲染區字體放大倍數（拖動右上角滑鈕，1~3）',
+                    },
                     "dialog": {
                         "activeTip": {
                             "userCancelOpen": '用戶已取消開啟文件',
@@ -481,6 +518,10 @@ export const useI18nStore = defineStore('i18n',  {
                             "saveFailed": '儲存失敗，請馬上直接關閉檔案以回滾到您上次儲存的狀態',
                             "cancelExport": '用戶已取消匯出',
                             "cannotAddExportMission": '後台仍有匯出任務正在執行，無法開始本次的匯出任務',
+                        },
+                        "dragDrop": {
+                            "dropToOpen": '拖入文件以開啟',
+                            "unsupportedFormat": 'AME不支援此格式',
                         },
                         "loading": {
                             "open": '正在開啟檔案...',
@@ -538,9 +579,24 @@ export const useI18nStore = defineStore('i18n',  {
                             "pageRangesPlaceholder": '例如 1-5, 8, 11-13；留空為全部',
                             "exportButton": '開始匯出',
                             "unsupportedPlatform": '目前系統暫不支援匯出PDF',
+                            "harmonyTip": 'HarmonyOS 版逐頁成像後拼合PDF：文字不可選取與搜尋，檔案體積也較大；頁碼範圍依排版後的頁序取頁。',
                         },
                         "saveFileInMdz": {
                             "title": '儲存mdz內嵌媒體',
+                        },
+                        "fileProperties": {
+                            "title": '文件屬性',
+                            "fileName": '文件名',
+                            "filePath": '所在路徑',
+                            "fileSize": '文件大小',
+                            "modifiedTime": '修改時間',
+                            "openPathButton": '打開路徑',
+                            "copyPathButton": '複製路徑',
+                            "copySuccess": '文件路徑已複製到剪貼簿',
+                            "copyFailed": '複製文件路徑失敗：',
+                            "openPathFailed": '打開文件所在路徑失敗：',
+                            "noPathToOpen": '當前文檔還沒有儲存，沒有可查看的文件路徑',
+                            "statFailed": '讀取文件屬性失敗：',
                         },
                         "saveForm": {
                             "fileNameRequired": '儲存失敗，請填寫檔案名稱！',
@@ -591,6 +647,12 @@ export const useI18nStore = defineStore('i18n',  {
                                 "viewerThemes": '預覽區主題設定',
                                 "editorThemes": '編輯區主題設置',
                                 "customThemes": '前往自訂主題...',
+                            },
+                        },
+                        "appearance": {
+                            "mainCaption": '外觀',
+                            "subCaptions": {
+                                "uiFontScale": '介面字體放大倍數（1~3，支援1.5等小數）',
                             },
                         },
                         "editor": {
@@ -790,12 +852,14 @@ export const useI18nStore = defineStore('i18n',  {
                                 "export": 'Export...',
                                 "close": 'Close',
                                 "exitAME": 'Exit AME',
+                                "fileProperties": 'File Properties',
                             },
                         },
                         "edit": {
                             'mainCaption': 'Edit',
                             'subCaptions': {
                                 "settings": 'Settings...',
+                                "find": 'Find',
                             },
                         },
                         "view": {
@@ -820,6 +884,7 @@ export const useI18nStore = defineStore('i18n',  {
                             'subCaptions': {
                                 "welcome": 'Welcome...',
                                 "about": 'About AME...',
+                                "helpDocs": 'Documentation',
                                 "usage": 'AME User Guide...',
                                 "syntax": 'Markdown Learning...',
                                 "latexSyntax": 'LaTeX Learning...',
@@ -850,6 +915,9 @@ export const useI18nStore = defineStore('i18n',  {
                             "addExample": 'Add Example'
                         },
                     },
+                    "viewer": {
+                        "fontScale": 'Viewer font scale (drag the top-right slider, 1-3)',
+                    },
                     "dialog": {
                         "activeTip": {
                             "userCancelOpen": 'The user has canceled opening the file',
@@ -861,6 +929,10 @@ export const useI18nStore = defineStore('i18n',  {
                             "cancelPasswordInput": 'The user has cancelled entering a password',
                             "saveFailed": 'Saving failed! Please close the file immediately to revert to your last saved state',
                             "cannotAddExportMission": 'An export task is ran in the background, so this task cannot be started.',
+                        },
+                        "dragDrop": {
+                            "dropToOpen": 'Drop a file to open it',
+                            "unsupportedFormat": 'AME does not support this format',
                         },
                         "loading": {
                             "open": 'Opening...',
@@ -918,9 +990,24 @@ export const useI18nStore = defineStore('i18n',  {
                             "pageRangesPlaceholder": 'e.g. 1-5, 8, 11-13; blank for all',
                             "exportButton": 'Proceed',
                             "unsupportedPlatform": 'PDF export is not supported on this platform',
+                            "harmonyTip": 'On HarmonyOS the PDF is assembled from per-page images: text is not selectable or searchable, and files are larger. Page numbers refer to the laid-out pages.',
                         },
                         "saveFileInMdz": {
                             "title": 'Save mdz embedded media files as',
+                        },
+                        "fileProperties": {
+                            "title": 'File Properties',
+                            "fileName": 'File Name',
+                            "filePath": 'Location',
+                            "fileSize": 'File Size',
+                            "modifiedTime": 'Modified Time',
+                            "openPathButton": 'Open Path',
+                            "copyPathButton": 'Copy Path',
+                            "copySuccess": 'File path copied to clipboard',
+                            "copyFailed": 'Failed to copy file path: ',
+                            "openPathFailed": 'Failed to open the file location: ',
+                            "noPathToOpen": 'This document has not been saved yet, so there is no file path to show',
+                            "statFailed": 'Failed to read file properties: ',
                         },
                         "saveForm": {
                             "fileNameRequired": 'Save failed. File name required.',
@@ -971,6 +1058,12 @@ export const useI18nStore = defineStore('i18n',  {
                                 "viewerThemes": 'Set Viewer Theme',
                                 "editorThemes": 'Set Editor Theme',
                                 "customThemes": 'Go To Customize Themes...',
+                            },
+                        },
+                        "appearance": {
+                            "mainCaption": 'Appearance',
+                            "subCaptions": {
+                                "uiFontScale": 'UI Font Scale (1-3, decimals such as 1.5 supported)',
                             },
                         },
                         "editor": {

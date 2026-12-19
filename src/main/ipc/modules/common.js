@@ -1,6 +1,12 @@
 import fs from "fs";
 import path from "path";
 
+// main 层只跑一次系统命令：Windows 下给 mdz 解包目录加 attrib +h 隐藏属性。
+// 这里统一包成 promise 供 mdzPackage / mdzIpc 共用；沿用 require 写法，
+// 与 electron-vite 打出来的 CJS 产物一致（main 层没有 "type": "module"）。
+const util = require("util");
+export const execCommand = util.promisify(require("child_process").exec);
+
 export const setOpenedFileHistory = (sqliteMan, fileName, filePath, openTime) => {
     // 成功打开文件后，将一条记录写入sqlite，一条记录包括：文件名、文件路径和打开时间str
     let uuid = crypto.randomUUID();

@@ -64,10 +64,10 @@ watch(
          'pageTitle': i18nStore.langPackage[settingsManStore.lang].tabBar.untitled, 'isExistFile': false})">
         <div v-if="showScroller" class="tab-scroller-sticky" @dblclick.stop="() => null">
             <div class="tab-scroller">
-                <div style="width: 10px;"></div>
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
                 <div class="scroll-left-right" @click="leftSlide">◀</div>
                 <div class="scroll-left-right" @click="rightSlide">▶</div>
-                <div style="width: 10px;"></div>
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
             </div>
         </div>
         <div class="block"></div>
@@ -180,9 +180,11 @@ watch(
                     </div>
                     <!--label-->
                     <!--需要采取措施防止显示名称过长的文件名-->
-                    <div>{{
-                            tabObject.get('label').length <= 20
-                                ? tabObject.get('label') : tabObject.get('label').slice(0, 10) + '...' + tabObject.get('label').slice(-10)
+                    <!-- 截断长度与窗口宽度无关，只决定“最多显示多少字”；
+                         实际显示宽度交给 .tab-label 的 max-width + 省略号，见 styles/tab-man.css -->
+                    <div class="tab-label">{{
+                            tabObject.get('label').length <= 40
+                                ? tabObject.get('label') : tabObject.get('label').slice(0, 20) + '...' + tabObject.get('label').slice(-20)
                         }}
                     </div>
                     <!--关闭按钮，未hover in时，已保存是叉，未保存是圆；已hover in时，已保存和未保存都是叉-->
