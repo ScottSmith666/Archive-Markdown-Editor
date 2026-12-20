@@ -274,6 +274,72 @@ As soon as the active tab is a document (opened or newly created), two more menu
 >
 > Both items only exist while the active tab is a document; they stay hidden on the welcome page and on the built-in tool tabs.
 
+#### 9. Interface Theme Color
+
+AME ships with Vue green as its interface color. Change it under `Settings > Appearance > Theme Color`: the dropdown offers 8 presets and the last entry is **Custom** - pick it and a color-code field appears to its right. The `#` is already drawn in front of the field, so you only type six hex digits (short forms like `f0a` are accepted too and expand on blur). Changes apply instantly, no restart needed, and the choice is remembered across sessions.
+
+| Item | Details |
+|:---|:---|
+| Follows the theme | Menu bar, tabs, buttons, dialog titles, interface icons, the little bar in front of section titles, and the highlight behind selected text in the interface |
+| Stays as it is | The editor (Monaco) and the viewer (body typography, code blocks, tables, plus exported HTML and PDF), the two highlights on the welcome page (`Settings...` and `Exit AME`), and the Vue badge under `Powered by` |
+| Opacity | Preserved exactly. Translucent backgrounds and shadows only change hue, never alpha, so the visual hierarchy stays the same after you switch colors |
+| Relation to the viewer theme | Completely independent. `Theme > Viewer Theme` picks the whole typesetting palette for the viewer, and the viewer always follows that |
+
+> [!note]
+>
+> Keeping the viewer out of the theme color is deliberate: a viewer theme is already a complete typesetting palette, and exported HTML and PDF use exactly that file. Letting the interface color leak into the viewer would mean one palette on screen and another on paper, so the theme color stops at the interface shell.
+>
+> An invalid color code (neither six nor three hex digits) is never applied - the field refills itself with the color that is actually in effect once it loses focus.
+
+#### 10. Choosing the text encoding
+
+AME reads and writes UTF-8 by default, but you can pick another encoding. The candidate list has a single source in the main process and covers every text codec iconv-lite supports (100 of them in this version): the UTF family, GBK/GB18030, BIG5, Shift_JIS, EUC-KR, the ISO-8859 series, Windows-125x, the Mac series, KOI8 and the various DOS/CP code pages.
+
+| Where | What it does |
+|:---|:---|
+| `Edit > File Open Encoding` | A submenu listing every candidate, with a check mark on the one in effect (the check follows the interface theme color). Click an entry and it is stored in your settings and used for every file opened afterwards; with nothing stored, AME opens files as UTF-8 |
+| **File encoding (this save only, not stored in settings)** in the Save As dialog | The encoding used by this one save. It is offered for md, txt and mdz alike - an mdz is only a container, and the Markdown inside it is written in that same encoding. Every time the dialog opens, it starts again at the UTF-8 default |
+| `Save` (overwrite in place) | Does not ask again: it writes the file back in the encoding it was opened with, so a GBK file does not quietly turn into UTF-8 after one save |
+
+> [!note]
+>
+> The encoding is not recorded inside the file - AME decodes according to `Edit > File Open Encoding`. Switch that from GBK back to UTF-8 and a file that was saved as GBK will look like gibberish; switch it back to GBK and it reads fine again. Nothing in the file was harmed.
+>
+> The encoding you pick in the Save As dialog affects only that write, but it is also remembered on the current tab, so later `Save` operations keep using it. It never overwrites the stored open encoding.
+
+#### 11. Editor and viewer themes
+
+`Settings > Theme` holds two independent theme pickers, each with a live preview to its right. The choice applies instantly, is stored in your settings, and is still there the next time you start AME.
+
+| Item | What you can pick | Preview |
+|:---|:---|:---|
+| `Theme > Viewer Theme` | 13 built-in viewer styles: `default`, `vue`, `lapis`, `notion`, `gitbook`, `mist`, `purple`, `solarized`, `dracula`, `one-dark`, `nord`, `latex`, `devtech` - plus any custom theme you made | A real typeset sample document (headings, paragraphs, code blocks, tables, alert boxes). Hover the headings, paragraphs and tables to see their animations |
+| `Theme > Editor Theme` | 11 Monaco palettes: `vs`, `atom-light`, `github-light`, `material-light`, `vs-dark`, `darcula`, `material-dark`, `atom-dark`, `github-dark`, `one-dark-pro`, `monokai-pro` | A real Monaco editor, with 18 switchable sample languages (Markdown, HTML, CSS, JavaScript, TypeScript, Python, Java, C, C++, C#, Go, Rust, PHP, Ruby, XML, YAML, SQL, Shell). Font size, line numbers and word wrap from the `Editor` section apply to the preview as well |
+
+> [!note]
+>
+> The viewer's palette is decided by `Viewer Theme` alone and never by `Appearance > Theme Color`. Exported HTML and PDF (including the HarmonyOS page-by-page path) read that same theme file, and even the PDF page margins are painted in the theme's own background color, so screen and paper agree.
+>
+> The editor theme belongs to Monaco only; the colors under `Appearance` never leak into the editor or the viewer.
+
+#### 12. Theme Editor (custom viewer theme)
+
+`Settings > Theme > Customize Viewer Theme` opens the **Theme Editor** tab, where a sheet of CSS becomes your own viewer theme.
+
+| Area | Details |
+|:---|:---|
+| Left half | A Monaco CSS editor. The first time you open it, it is prefilled with the CSS of the built-in `vue` theme, which is easier to edit than a blank page |
+| **Theme Name** | Letters, digits and `. _ -` only, must start with a letter or digit, 64 characters at most. A name already used by a built-in theme is refused with "This name is taken by a built-in theme, please pick another" |
+| `Manage` | The dropdown lists only the custom themes you have saved (the 13 built-ins are not listed). Picking one loads its CSS into the left half so you can keep editing; every entry carries a **Delete** button that first asks "Delete it?", then removes the CSS file from `.ame_conf/themes` before dropping the entry |
+| `Save` | Writes `~/.ame_conf/themes/viewer-theme.<name>.css` (on HarmonyOS, inside `.ame_conf/themes` under appData). Go back to `Theme > Viewer Theme` and the new name is in the dropdown |
+| Warning at the top | "Save your custom theme in time. Unsaved changes are lost once this page is closed or AME quits!" - what you type lives in the tab until you save it |
+
+> [!note]
+>
+> A custom theme is a single CSS file, kept in the same folder and read the same way as a built-in one: the preview, exported HTML and exported PDF all pick it up. Variables your CSS leaves out fall back to the `default` theme, so changing a few colors is enough to get a working theme.
+>
+> The page follows the interface language, the interface theme color and the interface color settings.
+
 ## III. Archive Markdown Editor Hotkey Table
 
 | Operation       | Windows/Linux/HarmonyOS     | macOS         |

@@ -72,7 +72,7 @@ const addRecentOpenedHistory = (dirPath, fullFileName) => window.sqliteDataManPr
 );
 
 // “另存为”成功后同步 Tab 数据；encrypted / password 传 undefined 时保持页面原值不变
-const applySaveAsTabInfo = (pageInfo, pureFileName, ext, dirPath, encrypted, password) => {
+const applySaveAsTabInfo = (pageInfo, pureFileName, ext, dirPath, encrypted, password, fileEncoding) => {
     const tabManStore = useTabManStore();
     pageInfo.set("saved", true);
     pageInfo.set("label", `${pureFileName}.${ext}`);
@@ -86,6 +86,11 @@ const applySaveAsTabInfo = (pageInfo, pureFileName, ext, dirPath, encrypted, pas
     }
     if (password !== undefined) {
         pageInfo.set("password", password);
+    }
+    // 另存为之后，这个标签页就“变成”了新文件：之后按这次写入用的编码保存，
+    // 而不是继续用旧文件的编码
+    if (fileEncoding !== undefined) {
+        pageInfo.set("fileEncoding", fileEncoding);
     }
 };
 
@@ -180,7 +185,7 @@ const showPasswordPrompt = (t, message, isWrongPassword) => {
         const finish = (value) => {
             modal.style.display = 'none';
             form.style.display = 'none';
-            title.style.color = "#42b983";
+            title.style.color = "var(--main-color)";
             resolve(value);
         };
 
@@ -200,7 +205,8 @@ const showPasswordPrompt = (t, message, isWrongPassword) => {
 };
 
 // 保存表单验证，提示文案从 i18n store 取
-// 用户提供的文件信息包含：data = [单纯文件名, 扩展名, 保存路径, 密码, 再次输入密码]
+// 用户提供的文件信息包含：data = [单纯文件名, 扩展名, 保存路径, 密码, 再次输入密码, 保存编码]
+// （保存编码是「另存为」弹窗里选的字符集编码，取值恒为候选清单里的 id，不参与表单校验）
 const verifySaveForm = (formArray) => {
     const saveFormText = currentLang().dialog.saveForm;
 
@@ -233,6 +239,11 @@ export const useFileManStore = defineStore("file-man-store", {
             },
             // 弹窗对应文件在磁盘上的真实路径；无标题文档为空串，“打开路径”“复制路径”据此判断有没有事可做
             filePropertiesTargetPath: '',
+            // 「文件打开字符集」的候选清单（[{id, label}]，来自 src/main/encodings.js，
+            // 也就是 iconv-lite 支持的全部文本编码）与当前固化的打开编码（id）。
+            // 两者都由启动时 initFileEncodingAction() 从主进程取，界面不自己抄一份名单
+            fileEncodingCandidates: [],
+            fileOpenEncoding: '',
         };
     },
     actions: {
@@ -293,6 +304,9 @@ export const useFileManStore = defineStore("file-man-store", {
                         'isExistFile': true,
                         'filePath': result2.path,
                         'content': result2.content,
+                        // 主进程实际用来解码的编码，记在这个标签页上：
+                        // 之后「保存」（不是另存为）就按它原样写回，GBK 打开的文件不会存一次就变 UTF-8
+                        'fileEncoding': result2.encoding,
                     });
                     closeLoadingTip();
                     return;
@@ -353,6 +367,9 @@ export const useFileManStore = defineStore("file-man-store", {
                             'content': result4.content,
                             'encrypted': result4.encrypted,
                             'password': typedPassword,
+                            // 主进程按「文件打开字符集」解的码，这里同样记在标签页上，
+                            // 之后「保存」才会按同一个编码写回包里，不会存一次就悄悄换成别的编码
+                            'fileEncoding': result4.encoding,
                         });
                         closeLoadingTip();
                         break;
@@ -408,6 +425,49 @@ export const useFileManStore = defineStore("file-man-store", {
                 'fileName': targetPath.split("/").pop(),
             });
             return true;
+        },
+
+        // ===== 「文件打开字符集」（菜单栏「编辑」） =====
+        // 启动时向主进程要两样东西：候选清单（iconv-lite 支持的全部文本编码，名单只有
+        // src/main/encodings.js 一份来源）和数据库里固化的打开编码——库里没有记录时主进程
+        // 直接回 UTF-8，于是菜单里默认勾中的那一项就是 UTF-8，不需要在这里再判一次空
+        async initFileEncodingAction() {
+            try {
+                const result = await window.fileManPreload.getFileEncodingCandidates();
+                if (result.success) {
+                    this.fileEncodingCandidates = result.candidates;
+                    this.fileOpenEncoding = result.openEncoding;
+                }
+            } catch (e) {
+                // 取不到候选只影响这一条菜单，不该打断启动流程，原因留在控制台
+                console.error(e);
+            }
+        },
+        // 编码 id → 菜单里的显示名（如 'gbk' → 'GBK（GB2312）'）。查不到就回原 id，
+        // 提示文案至少有东西可显示，不会因为库里存了个表外的编码而显示成空白
+        fileEncodingLabelOf(encoding) {
+            const candidate = this.fileEncodingCandidates.find((item) => item.id === encoding);
+            return candidate === undefined ? encoding : candidate.label;
+        },
+        // 勾选某个编码即固化进 sqlite（AME_SETTINGS 表），此后每次打开文件都按它解码。
+        // 认不认这个编码由主进程判（它才有 iconv-lite），所以这里不先把勾打上再等结果
+        async changeFileOpenEncodingAction(encoding) {
+            const activeTip = currentLang().dialog.activeTip;
+            if (encoding === this.fileOpenEncoding) {
+                // 点的就是已经勾着的那一项：无事可做，菜单收起即可，不用回写数据库也不用提示
+                return;
+            }
+            try {
+                const result = await window.fileManPreload.setFileOpenEncoding(encoding);
+                if (!result.success) {
+                    tipFail(`${activeTip.fileEncodingSetFailed}${result.message}`);
+                    return;
+                }
+                this.fileOpenEncoding = result.encoding;
+                tipInfo(`${activeTip.fileEncodingSetSuccess}${this.fileEncodingLabelOf(result.encoding)}`);
+            } catch (e) {
+                tipFail(`${activeTip.fileEncodingSetFailed}${e.name}: ${e.message}`);
+            }
         },
 
         // 把“文件属性”弹窗里的值恢复成占位（无标题文档、以及磁盘文件已读不到时用）
@@ -485,7 +545,7 @@ export const useFileManStore = defineStore("file-man-store", {
 
         // 保存文件
         async directSaveAction(data = []) {
-            // 如果是用户提供的文件信息，则包含：data = [单纯文件名, 扩展名, 保存路径, 密码, 再次输入密码]
+            // 如果是用户提供的文件信息，则包含：data = [单纯文件名, 扩展名, 保存路径, 密码, 再次输入密码, 保存编码]
             // 如果用户不提供文件信息，则data为空列表
             const planSaveFileInfo = data;
             const ameLifecycleManStore = useAmeLifecycleManStore();
@@ -552,7 +612,9 @@ export const useFileManStore = defineStore("file-man-store", {
                         purePath,
                         pureFileName,
                         monacoEditorModel.getValue(),
-                        ext
+                        ext,
+                        // 「保存」不问用户：按这个文件打开时的编码写回（标签页上记的那份）
+                        pageInfo.get("fileEncoding")
                     );
                     if (!writeResult.success) {
                         ameLifecycleManStore.hideLoading();
@@ -616,7 +678,9 @@ export const useFileManStore = defineStore("file-man-store", {
                     purePath,
                     pureFileName,
                     monacoEditorModel.getValue(),
-                    ext
+                    ext,
+                    // 不问用户：按这个 mdz 打开时用的编码写回包里（标签页上记的那份）
+                    pageInfo.get("fileEncoding")
                 );
                 if (!writeResult.success) {
                     return;
@@ -707,13 +771,15 @@ export const useFileManStore = defineStore("file-man-store", {
         // 纯文本另存为：直接把Model内容写入目标路径
         async saveAsPlainTextAction({pageInfo, monacoEditorModel}, planSaveFileInfo) {
             const ameLifecycleManStore = useAmeLifecycleManStore();
-            const [pureFileName, ext, dirPath] = planSaveFileInfo;
+            // 第六项是「另存为」弹窗里选的保存编码：只这一次生效，不写进设置库
+            const [pureFileName, ext, dirPath, , , fileEncoding] = planSaveFileInfo;
             try {
                 const writeResult = await window.fileManPreload.saveFileContent(
                     dirPath,
                     pureFileName,
                     monacoEditorModel.getValue(),
-                    ext
+                    ext,
+                    fileEncoding
                 );
                 if (!writeResult.success) {
                     ameLifecycleManStore.hideLoading();
@@ -722,7 +788,7 @@ export const useFileManStore = defineStore("file-man-store", {
                 }
                 // 保存完成后，修改store内tab数据，完成页面更新，
                 // 并往sqlite历史记录表里写入一条记录
-                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath);
+                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath, undefined, undefined, fileEncoding);
                 const sqlResult = await addRecentOpenedHistory(dirPath, `${pureFileName}.${ext}`);
                 ameLifecycleManStore.hideLoading();
                 if (!sqlResult.success) {
@@ -739,7 +805,8 @@ export const useFileManStore = defineStore("file-man-store", {
         // rebaseFromFileName / rebaseFromDirPath 仅在源文件本身是mdz时传入
         async saveAsMdzAction({pageInfo, monacoEditorModel}, planSaveFileInfo, options) {
             const ameLifecycleManStore = useAmeLifecycleManStore();
-            const [pureFileName, ext, dirPath, password] = planSaveFileInfo;
+            // 第四、五项是密码，第六项是弹窗里选的保存编码：只这一次生效，不写进设置库
+            const [pureFileName, ext, dirPath, password, , fileEncoding] = planSaveFileInfo;
             try {
                 // 先创建好要保存的mdz文件夹结构
                 const result = await window.fileManPreload.makeMdzDirectory(dirPath, pureFileName);
@@ -777,7 +844,8 @@ export const useFileManStore = defineStore("file-man-store", {
                     dirPath,
                     pureFileName,
                     monacoEditorModel.getValue(),
-                    ext
+                    ext,
+                    fileEncoding
                 );
                 if (!writeResult.success) {
                     return;
@@ -793,7 +861,7 @@ export const useFileManStore = defineStore("file-man-store", {
                 }
                 // 封装完成后，修改store内tab数据，完成页面更新，
                 // 并往sqlite历史记录表里写入一条记录
-                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath, password !== "", password);
+                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath, password !== "", password, fileEncoding);
                 const sqlResult = await addRecentOpenedHistory(dirPath, `${pureFileName}.mdz`);
                 if (sqlResult.success) {
                     ameLifecycleManStore.hideLoading();
@@ -815,7 +883,8 @@ export const useFileManStore = defineStore("file-man-store", {
         // mdz另存为纯文本：把mdz内媒体解压到同名.media_dir目录并改写媒体路径
         async extractMdzToMediaDirAction({pageInfo, monacoEditorModel}, planSaveFileInfo, source) {
             const ameLifecycleManStore = useAmeLifecycleManStore();
-            const [pureFileName, ext, dirPath] = planSaveFileInfo;
+            // 出包成 md/txt 时，编码取「另存为」弹窗里选的那一项（和另存为纯文本那条路口径一致）
+            const [pureFileName, ext, dirPath, , , fileEncoding] = planSaveFileInfo;
             try {
                 const result = await window.fileManPreload.makeMdMediaDirectory(dirPath, pureFileName);
                 if (!result.success) {
@@ -850,11 +919,12 @@ export const useFileManStore = defineStore("file-man-store", {
                     dirPath,
                     pureFileName,
                     monacoEditorModel.getValue(),
-                    ext
+                    ext,
+                    fileEncoding
                 );
                 // 保存完成后，修改store内tab数据，完成页面更新，
                 // 并往sqlite历史记录表里写入一条记录
-                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath, false, "");
+                applySaveAsTabInfo(pageInfo, pureFileName, ext, dirPath, false, "", fileEncoding);
                 const sqlResult = await addRecentOpenedHistory(dirPath, `${pureFileName}.${ext}`);
                 if (sqlResult.success) {
                     ameLifecycleManStore.hideLoading();

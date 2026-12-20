@@ -23,10 +23,48 @@ const closeCurrentPage = () => {
     tabManStore.closeTabPage({'pageId': tabManStore.currentOpenedPageId, 'model': currentPage.get('monacoEditorModel')});
 };
 
-// 「帮助文档」子菜单的开向：默认贴着父菜单右沿向外开，一旦顶到视口右沿就整份翻到左边开。
-// 开向只能量出来再定：菜单项是 max-content 取宽，父菜单离视口右沿还剩多少，
-// 同时受「界面字体放大倍数」和当前语言文案长度影响，CSS 断点猜不准
-// （实测 2 倍 + 900px 宽窗口子菜单会顶出右沿 296px，3 倍 + 1280px 宽窗口顶出 511px）
+// 两级子菜单（「帮助文档」「文件打开字符集」共用一条口径）的开向与落位：
+// 默认贴着父菜单右沿向外开，顶到视口右沿就整份翻到左边开；翻过去还是放不下
+// （大倍数 + 窄窗口）就再挪一点把框拉回视口内，纵向按量到的父菜单项顶沿把限高压进视口。
+// 只能量出来再定，CSS 断点猜不准：菜单项是 max-content 取宽，父菜单离视口右沿还剩多少，
+// 同时受「界面字体放大倍数」和当前语言文案长度影响
+// （实测 2 倍 + 900px 宽窗口子菜单会顶出右沿 296px，3 倍 + 1280px 宽窗口顶出 511px，
+// 编码那一档 3 倍 + 640px 宽窗口更是要顶出左沿 541px、下沿 93px）
+const placeSubMenuFlyout = (flyout, subMenuItem) => {
+    const itemBox = subMenuItem.getBoundingClientRect();
+    const flyoutWidth = flyout.getBoundingClientRect().width;
+    // CSS 里 .sub-menu-expand 用 4px * 倍数 的负外边距让两级菜单咬合成一套，这里按同一个值算框
+    const overlap = 4 * (Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-font-scale")) || 1);
+    // 溢出量按“这一边缺多少”算：向外开看右沿超出视口右沿多少，向内开看左边缺多少。
+    // 之前写的是 itemBox.left - flyoutWidth，符号是反的：放得下时它算出 0、真放不下时也算 0，
+    // 于是两边都比出 0 溢出，永远选不到该翻的那一边
+    const overflowRight = Math.max(0, itemBox.right + flyoutWidth - window.innerWidth);
+    const overflowLeft = Math.max(0, flyoutWidth - itemBox.left);
+    const openLeft = overflowLeft < overflowRight;
+    const boxLeft = openLeft ? itemBox.left + overlap - flyoutWidth : itemBox.right - overlap;
+    // 左右各留 8px，别贴死视口边沿。位移先夹进「左沿不出屏」与「右沿不出屏」的交集，
+    // 宽到交集为空（比视口还宽）就以左沿为准，多出来的宽度本来由 .menu 的 max-width 收掉
+    const edge = 8;
+    const minShift = edge - boxLeft;
+    const maxShift = window.innerWidth - edge - boxLeft - flyoutWidth;
+    let shift = Math.min(Math.max(0, minShift), maxShift);
+    if (shift < minShift) {
+        shift = minShift;
+    }
+    // 位移只用外边距加，不碰 left/right，也不用 transform：
+    // left/right 是类里那套 100% 语义，改了得连定位父级一起重算；transform 会和 slide-fade 的入场位移打架
+    flyout.style.marginLeft = openLeft ? "0px" : `${Math.round(-overlap + shift)}px`;
+    flyout.style.marginRight = openLeft ? `${Math.round(-overlap - shift)}px` : "0px";
+    // 限高同样按量到的父菜单项顶沿来算。CSS 里 calc(100vh - 80px) 那个 80px 不跟倍数放大，
+    // 3 倍下顶栏连同父菜单一起变高，只按视口高度限就会多出一截滚不到的尾巴
+    flyout.style.maxHeight = `${Math.max(120, Math.floor(window.innerHeight - itemBox.top - edge))}px`;
+    // 限高必须配滚动才成立。编码那一档 CSS 里本来就有 overflow-y，这一句对它是重申；
+    // 「帮助文档」那档只有 4 项、限高根本用不满，多写这一句也不会凭空长出滚动条
+    flyout.style.overflowY = "auto";
+    return openLeft;
+};
+
+// 「帮助文档」子菜单的开向（口径与算法见上面那条）
 const helpDocsSubMenuOpenLeft = ref(false);
 
 const helpDocsMenuClick = async () => {
@@ -40,14 +78,28 @@ const helpDocsMenuClick = async () => {
     if (!flyout || !subMenuItem) {
         return;
     }
-    // 拿子菜单项自己的框当基准（它就是子菜单的定位父级），宽度取子菜单的实测值。
     // 故意不看子菜单自己的框：它此刻还带着 slide-fade 的 translateX(10px)，量出来偏外 10px
-    const itemBox = subMenuItem.getBoundingClientRect();
-    const flyoutWidth = flyout.getBoundingClientRect().width;
-    // 两边都会溢出时（极端倍数 + 窄窗口，父菜单本身都已经顶出视口）就选溢出少的那一边
-    const overflowRight = Math.max(0, itemBox.right + flyoutWidth - window.innerWidth);
-    const overflowLeft = Math.max(0, itemBox.left - flyoutWidth);
-    helpDocsSubMenuOpenLeft.value = overflowLeft < overflowRight;
+    helpDocsSubMenuOpenLeft.value = placeSubMenuFlyout(flyout, subMenuItem);
+};
+
+// 「编辑 → 文件打开字符集」子菜单的开向（口径与算法见上面那条）。这一份比「帮助文档」更宽
+// （最长的是 ISO-8859-1（Latin-1）这类编码名）、也高得多（iconv-lite 支持的编码有上百项），
+// 顶到视口边沿的机会更大，是上面那套「先翻边、再拉回视口、最后限高」主要伺候的对象
+const fileEncodingSubMenuOpenLeft = ref(false);
+
+const fileEncodingMenuClick = async () => {
+    mainMenuManStore.fileEncodingMenuClick();
+    if (!mainMenuManStore.fileEncodingMenuStyleStatus) {
+        return;
+    }
+    await nextTick();
+    const flyout = document.getElementById("file-encoding-expand");
+    const subMenuItem = document.getElementById("edit-file-encoding");
+    if (!flyout || !subMenuItem) {
+        return;
+    }
+    // 同样只量子菜单项自己的框和子菜单的宽，不看子菜单自己的框（它带着 slide-fade 的位移）
+    fileEncodingSubMenuOpenLeft.value = placeSubMenuFlyout(flyout, subMenuItem);
 };
 
 const openOfficialWebsite = () => {
@@ -238,6 +290,31 @@ onMounted(() => {
                                  mainMenuManStore.mainManuAllHide();">
                                 <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.edit.subCaptions.settings }}</p>
                             </div>
+                            <div class="sub-menu-parent">
+                                <div class="menu-element sub-menu-item" id="edit-file-encoding"
+                                     @click="fileEncodingMenuClick()">
+                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.edit.subCaptions.fileEncoding }}</p>
+                                    <span class="sub-menu-arrow">&#8250;</span>
+                                </div>
+                                <Transition name="slide-fade">
+                                    <div id="file-encoding-expand" class="menu sub-menu-expand encoding-menu-expand"
+                                         :class="{ 'sub-menu-expand-left': fileEncodingSubMenuOpenLeft }"
+                                         v-if="mainMenuManStore.fileEncodingMenuStyleStatus">
+                                        <!--候选来自 iconv-lite 支持的全部文本编码（src/main/encodings.js），
+                                            编码名是正式名称，不进 i18n。点一项即固化进 sqlite 并收起菜单-->
+                                        <div class="menu-element encoding-item"
+                                             v-for="encoding in fileManStore.fileEncodingCandidates"
+                                             :key="encoding.id"
+                                             @click="fileManStore.changeFileOpenEncodingAction(encoding.id); mainMenuManStore.mainManuAllHide();">
+                                            <!--勾的是当前生效的打开编码，颜色跟主题色走；
+                                                没勾的几项用 visibility 占位而不是删掉，编码名才对得齐-->
+                                            <span class="encoding-check"
+                                                  :class="{ 'encoding-check-on': encoding.id === fileManStore.fileOpenEncoding }">&#10003;</span>
+                                            <p class="fonts">{{ encoding.label }}</p>
+                                        </div>
+                                    </div>
+                                </Transition>
+                            </div>
                             <template v-if="tabManStore.tabList.get(tabManStore.currentOpenedPageId)
                                 ? tabManStore.tabList.get(tabManStore.currentOpenedPageId).get('type') === 'file'
                                 : false">
@@ -321,15 +398,16 @@ onMounted(() => {
                                         }); mainMenuManStore.mainManuAllHide();">
                                     <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.tools.subCaptions.mermaidEditor }}</p>
                                 </div>
-<!--                                <div class="menu-element" id="theme-editor"-->
-<!--                                     @click="tabManStore.addTabPage(-->
-<!--                                        {-->
-<!--                                            'pageType': 'tools',-->
-<!--                                            'pageTitle': i18nStore.langPackage[settingsManStore.lang].toolsPage.mdzMediaMan.tabTitle,-->
-<!--                                            'toolKind': 'themeEditor'-->
-<!--                                        }); mainMenuManStore.mainManuAllHide();">-->
-<!--                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.tools.subCaptions.themeEditor }}</p>-->
-<!--                                </div>-->
+                                <div class="menu-element" id="theme-editor"
+                                     @click="tabManStore.addTabPage(
+                                        {
+                                            'pageType': 'tools',
+                                            'pageTitle': i18nStore.langPackage[settingsManStore.lang].toolsPage.themeEditor.tabTitle,
+                                            'toolKind': 'themeEditor',
+                                            'pageLanguage': 'css'
+                                        }); mainMenuManStore.mainManuAllHide();">
+                                    <p class="fonts">{{ i18nStore.langPackage[settingsManStore.lang].menuBar.tools.subCaptions.themeEditor }}</p>
+                                </div>
                             </div>
                         </Transition>
                     </div>

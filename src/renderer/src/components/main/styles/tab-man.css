@@ -4,7 +4,7 @@
     display: flex;
     flex-direction: row;
     width: 100%;
-    background-color: white;
+    background-color: var(--ui-blank-color);
     /* 标签栏自己的基准字号，同时是这一栏里所有文字（含 .scroll-left-right 箭头）的基准，
        随「界面字体放大倍数」缩放；.tab / .tab-activated 的高度与自身 padding 同口径放大，
        合计高度 36px 与 workspace-page.css 里 calc(100vh - 36px - ...) 扣掉的量保持一致 */
@@ -37,12 +37,12 @@
     justify-content: center;
     border-right: 0.5px solid #f3f3f3;
     cursor: pointer;
-    color: #8e8e8e;
+    color: var(--ui-text-secondary-color);
     white-space: nowrap;
 }
 
 .tab:hover {
-    background-color: #f3f3f3;
+    background-color: var(--ui-blank-press-color);
     color: var(--main-color);
     font-weight: bold;
 }
@@ -87,7 +87,7 @@
 }
 
 .close-tab {
-    color: #8e8e8e !important;
+    color: var(--ui-text-secondary-color) !important;
     font-weight: lighter !important;
     font-size: calc(1rem * var(--ui-font-scale))!important;
     margin-left: calc(5px * var(--ui-font-scale));
@@ -130,5 +130,7 @@
     left: 0;
     z-index: 10;
     line-height: 1;
-    background-color: white;
+    /* 粘在左端的那格要盖住从它底下滚过去的标签，底色必须和标签栏本体同一个变量，
+       不能各写各的白，否则换了界面底色就露出一条对不上的色块 */
+    background-color: var(--ui-blank-color);
 }

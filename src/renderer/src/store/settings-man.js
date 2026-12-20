@@ -27,6 +27,24 @@ export const useSettingsManStore = defineStore("settings-man", {
             }
             return Math.min(Math.max(scale, 1), 3);
         },
+        // 「主题色」的规范值：设置里存的是 '#rrggbb'，这里只认这个形状，
+        // 填空、填脏值（手改过 localStorage 的老配置）一律退回默认的 Vue 绿。
+        // applyAmeThemeColor() 读它，设置页的色块预览也读它，免得两处各写一遍校验
+        ameThemeColor: (state) => {
+            let color = String(state.userSettings.ame_theme_color || "").trim().toLowerCase();
+            return /^#[0-9a-f]{6}$/.test(color) ? color : "#42b983";
+        },
+        // 「界面空白处颜色」的规范值：口径与上面的 ameThemeColor 完全一致（只认 '#rrggbb'，
+        // 填空、填脏值一律退回默认的白）。applyUiBlankColor() 与设置页的色块预览都读它
+        uiBlankColor: (state) => {
+            let color = String(state.userSettings.ui_blank_color || "").trim().toLowerCase();
+            return /^#[0-9a-f]{6}$/.test(color) ? color : "#ffffff";
+        },
+        // 「界面默认文字颜色」的规范值：同上，默认黑色
+        uiTextColor: (state) => {
+            let color = String(state.userSettings.ui_text_color || "").trim().toLowerCase();
+            return /^#[0-9a-f]{6}$/.test(color) ? color : "#000000";
+        },
         // 「渲染区字体放大倍数」的规范值：口径和上面那条一样（1~3、支持1.5这样的小数、非法值按1），
         // 但它只管渲染区（#viewer-content 与打印页正文），和界面字体放大倍数互不相干。
         // Viewer.vue 的滑钮、两条导出PDF链路的注入值都读它，免得各处各写一遍夹取逻辑
@@ -55,9 +73,36 @@ export const useSettingsManStore = defineStore("settings-man", {
         changeUserSettings(userSettingsKV) {
             this.userSettings[userSettingsKV[0]] = userSettingsKV[1];
             localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
-            // 设置改完即时生效，两个字体放大倍数都是把倍数写成 <html> 上的CSS变量，不依赖组件重新渲染
+            // 设置改完即时生效，主题色、界面两处配色与两个字体放大倍数都是把值写成 <html> 上的CSS变量，不依赖组件重新渲染
+            this.applyAmeThemeColor();
+            this.applyUiBlankColor();
+            this.applyUiTextColor();
             this.applyUiFontScale();
             this.applyViewerFontScale();
+        },
+        // 把「主题色」写成根节点上的 --main-color 与 --main-color-R/G/B。
+        // 拆成四个变量是因为界面里有一批 rgba(...) 用法（悬停底色、发光阴影、虚线框……），
+        // 换主题色时只能换色相、透明度必须原样保留，所以把 R/G/B 也单独暴露出去，
+        // 那边写 rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 原来的透明度)。
+        // 整体口径见 assets/base.css 的「主题色」注释块
+        applyAmeThemeColor() {
+            const color = this.ameThemeColor;
+            document.documentElement.style.setProperty('--main-color', color);
+            document.documentElement.style.setProperty('--main-color-R', String(parseInt(color.slice(1, 3), 16)));
+            document.documentElement.style.setProperty('--main-color-G', String(parseInt(color.slice(3, 5), 16)));
+            document.documentElement.style.setProperty('--main-color-B', String(parseInt(color.slice(5, 7), 16)));
+        },
+        // 把「界面空白处颜色」写成根节点上的 --ui-blank-color。界面里那四条派生变量
+        // （中性描边、悬停底色、按压底色、对话框标题那档近黑正文色）都在 assets/base.css 里
+        // 由 --ui-blank-color 与 --ui-text-color 用 color-mix 现算，这里只盖这两个源值。
+        // 编辑器（Monaco）与渲染区不读这两个变量，口径见 base.css 的注释块
+        applyUiBlankColor() {
+            document.documentElement.style.setProperty('--ui-blank-color', this.uiBlankColor);
+        },
+        // 把「界面默认文字颜色」写成根节点上的 --ui-text-color。读它的只有 html/body 的 color
+        // 与那四条派生变量，界面里已经写明颜色的文字（各档灰、红蓝提示、主题色高亮）不受影响
+        applyUiTextColor() {
+            document.documentElement.style.setProperty('--ui-text-color', this.uiTextColor);
         },
         // 把「界面字体放大倍数」写成根节点上的 --ui-font-scale，界面里的字号和配套的尺寸/间距全部按这个变量取宽
         applyUiFontScale() {
@@ -80,6 +125,8 @@ export const useSettingsManStore = defineStore("settings-man", {
                 // 如果刚打开时localStorage没有user settings，则初始化
                 this.userSettings = {
                     'ame_theme_color': '#42b983',
+                    'ui_blank_color': '#ffffff',
+                    'ui_text_color': '#000000',
                     'ame_theme_mode': 'light',
                     'ame_viewer_theme': 'default',
                     'ame_editor_theme': 'vs',
@@ -110,13 +157,33 @@ export const useSettingsManStore = defineStore("settings-man", {
                     this.userSettings.viewer_font_scale = 1;
                     localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
                 }
+                // ame_theme_color 从第一版起就在这个对象里（当时对应的设置项还没做出来），
+                // 但手改过 localStorage 的老配置仍可能缺这一项，这里兜一下
+                if (this.userSettings.ame_theme_color === undefined) {
+                    this.userSettings.ame_theme_color = '#42b983';
+                    localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
+                }
+                // 「界面空白处颜色」「界面默认文字颜色」是后加的两项，升级前的 localStorage 里没有
+                if (this.userSettings.ui_blank_color === undefined) {
+                    this.userSettings.ui_blank_color = '#ffffff';
+                    localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
+                }
+                if (this.userSettings.ui_text_color === undefined) {
+                    this.userSettings.ui_text_color = '#000000';
+                    localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
+                }
             }
+            this.applyAmeThemeColor();
+            this.applyUiBlankColor();
+            this.applyUiTextColor();
             this.applyUiFontScale();
             this.applyViewerFontScale();
         },
         forceResetUserSettings() {
             this.userSettings = {
                 'ame_theme_color': '#42b983',
+                'ui_blank_color': '#ffffff',
+                'ui_text_color': '#000000',
                 'ame_theme_mode': 'light',
                 'ame_viewer_theme': 'default',
                 'ame_editor_theme': 'vs',
@@ -135,6 +202,9 @@ export const useSettingsManStore = defineStore("settings-man", {
                 'render_mode': 'performance',
             };
             localStorage.setItem('userSettings', JSON.stringify(this.userSettings));
+            this.applyAmeThemeColor();
+            this.applyUiBlankColor();
+            this.applyUiTextColor();
             this.applyUiFontScale();
             this.applyViewerFontScale();
         },

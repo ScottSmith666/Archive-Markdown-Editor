@@ -19,8 +19,16 @@ body {
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
-    background: #ffffff;
-    color: #2c3e50;
+    /* 底色交给当前预览区主题（主题在 :root 上声明 --viewer-pane-bg），暗色主题才不会被
+       印成「深底配白边」；printBackground 关闭时内核本来就不印背景，仍是白纸。
+       正文色同理：暗色主题下印字必须是浅色 */
+    background: var(--viewer-pane-bg, #ffffff);
+    /* 底纹（内置主题里目前只有 devtech 的方格纸）跟着底色一起印。这条必须排在上面那条
+       background 简写之后，否则会被简写重置成 none；printBackground 关掉时内核本来就不
+       画背景，那一档仍然是省墨白纸。刻意不写 background-attachment: local：这里要的是
+       每一页都从纸边重新起格，而不是让格线跨过分页连续排 */
+    background-image: var(--viewer-pane-bg-image, none);
+    color: var(--viewer-text-color, #2c3e50);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
         "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
         "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
@@ -32,8 +40,24 @@ body {
     print-color-adjust: exact;
 }
 
+/*
+ * 页边距：printToPDF 的 margins 一律传0，边距由下面这条内垫“画”出来，主题的
+ * --viewer-pane-bg 才能连边距带铺满整张纸（四种做法的实测对比见 src/main/print/index.js
+ * 的 pagePaddingCssOf）。box-decoration-break: clone 是关键中的关键：正文是一个被分页
+ * 切碎的盒子，不 clone 的话只有第一页有上内垫，第2页起正文直接贴住纸边。
+ * 内垫的值由主进程按“页边距英寸 * 96 / printToPDF 的 scale”算好注入；没注入时是0
+ * （鸿蒙位图链路就是0，那边页边距由PDF拼版负责，这里再垫一次就成双倍边距了）。
+ * box-sizing 必须是 border-box，否则内垫会把盒子撑到纸外，右边那条边距就吃掉不了白边。
+ */
+body {
+    box-sizing: border-box;
+    padding: var(--ame-print-page-padding, 0);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
 #viewer-content {
-    /* 主题里的 max-width:90% / margin:0 auto 在纸张上是多余的，页宽由printToPDF的margins决定 */
+    /* 主题里的 max-width:90% / margin:0 auto 在纸张上是多余的，页宽由页边距（body内垫）决定 */
     max-width: 100% !important;
     width: auto !important;
     height: auto !important;
@@ -142,7 +166,8 @@ canvas {
 }
 
 /* PDF是静态文档，音视频没法在里面播放。渲染器（worker/exporter）在PDF模式下
-   给的是这张卡片，这里只负责它的排版 */
+   给的是这张卡片，这里只负责它的排版。颜色不写死品牌绿：--viewer-main-color 由主进程
+   随 rootVars 注进 #ame-print-user-theme，和导出HTML、app内渲染区同一个来源 */
 .ame-print-media-card {
     display: flex;
     flex-direction: row;
@@ -150,9 +175,9 @@ canvas {
     gap: 10px;
     padding: 12px 15px;
     margin: 8px 0;
-    border: 1px solid #42b983;
+    border: 1px solid var(--viewer-main-color);
     border-radius: 5px;
-    background-color: rgba(66, 185, 131, 0.19);
+    background-color: rgba(var(--viewer-main-color-R), var(--viewer-main-color-G), var(--viewer-main-color-B), 0.19);
     break-inside: avoid;
     page-break-inside: avoid;
     max-width: 100%;
@@ -166,7 +191,8 @@ canvas {
 
 .ame-print-media-name {
     font-weight: bold;
-    color: #2f7f5f;
+    /* 原来是品牌绿压暗一档的 #2f7f5f，改用相对颜色语法跟着强调色压暗同一档（l - 15 实测最贴近原色） */
+    color: hsl(from var(--viewer-main-color) h s calc(l - 15));
     word-break: break-all;
 }
 

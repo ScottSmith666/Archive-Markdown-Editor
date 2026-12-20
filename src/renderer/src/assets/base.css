@@ -28,11 +28,59 @@
        这样放大只让字变大，屏幕上的行宽保持不变，等价于浏览器的页面缩放 */
     --viewer-font-scale: 1;
 
+    /* 渲染区（viewer）自己的强调色，与上面界面的 --main-color 彻底分家：
+       --main-color 归「设置→外观→主题色」管，随用户给界面换色；
+       --viewer-main-color 只给渲染区用（内置 viewer 主题、viewer.css 里的滑钮与目录、
+       Viewer.vue 注入的占位文案），界面那个设置项动不到它。
+       分家之后「单独给渲染区配色」就是加法而不是改造：照 applyAmeThemeColor() 再写一个
+       applyViewerMainColor()，往 <html> 上盖这四个变量即可，渲染区一个字都不用再动。
+       打印页与导出HTML是各自独立的文档，同名变量由 src/main/themes/root_vars.js 自带，
+       两边取值必须逐位一致，否则屏幕上一个配色、纸上另一个配色 */
+    --viewer-main-color: #42b983;
+    --viewer-main-color-R: 66;
+    --viewer-main-color-G: 185;
+    --viewer-main-color-B: 131;
+
     /* Monaco 右键菜单的字号。菜单被 Monaco 装进自己 attachShadow 出来的 shadow root 里，
        页面里的选择器穿不进去，只有自定义属性能靠继承进去，所以由 vendored monaco 那边来读这个变量
        （monaco-editor/esm/vs/base/browser/ui/menu/menu.js，搜 AME-MONACO-PATCH）。
        13px 是 Monaco 上游写死的默认值，这里乘上界面字体放大倍数，条目高度是 2em 会跟着长 */
     --ame-monaco-menu-font-size: calc(13px * var(--ui-font-scale));
+
+    /* 界面空白处颜色 / 界面默认文字颜色（设置→外观 两项同名设置）
+       --ui-blank-color 管「界面空白」：菜单条、下拉菜单、标签栏、各处弹层、输入框，
+       以及最底层的 html/body（这些位置原来全是写死的 white）。默认白色，预设里另给一档
+       黑夜模式常用的黑灰 #1e1e1e。
+       --ui-text-color 管界面文字的默认颜色：只写在 html/body 上，让「没有指定颜色的文字」跟着走，
+       已经写明颜色的文字（各档灰、红/蓝提示、主题色高亮）一律保持原样。默认黑色，预设里另给一档白色。
+       两个值都由 settings-man.js 的 applyUiBlankColor() / applyUiTextColor() 以行内样式盖在 <html> 上，
+       改完即时生效。
+
+       下面四条是拿这两个值现算的派生变量，设置项里没有它们，省得用户多调四处还调不成一套：
+       中性描边（原 #ccc）、悬停底色（原 #fafafa）、按压与次级底色（原 #f3f3f3）、
+       对话框标题那档近黑正文色（原 rgb(71, 71, 71)）。算法都是「文字色按原比例掺进底色」，
+       默认白底黑字下算出来的就是原来那几个值（20% 黑→#cccccc、2%→#fafafa、5%→#f2f2f2、
+       72%→#474747，最多差 1/255，肉眼看不出来）；换成深色底 + 白字，它们自动翻成
+       深色下读得清的那一档，不必再为暗色写第二套样式。
+
+       与主题色同一条边界：编辑器（Monaco）与渲染区（#viewer-content、各预览区主题、打印页）
+       不参与这两个设置。渲染区那一格的底色与正文色走主题自己声明的 --viewer-pane-bg /
+       --viewer-text-color（见 src/main/themes/default-viewer-theme.js），界面动不到它 */
+    --ui-blank-color: #ffffff;
+    --ui-text-color: #000000;
+    --ui-blank-border-color: color-mix(in srgb, var(--ui-text-color) 20%, var(--ui-blank-color));
+    --ui-blank-hover-color: color-mix(in srgb, var(--ui-text-color) 2%, var(--ui-blank-color));
+    --ui-blank-press-color: color-mix(in srgb, var(--ui-text-color) 5%, var(--ui-blank-color));
+    --ui-text-muted-color: color-mix(in srgb, var(--ui-text-color) 72%, var(--ui-blank-color));
+
+    /* 界面上各处「灰字」的三档，一律写成「界面默认文字颜色 + alpha」，不再各写一处死灰：
+       alpha 按「白底黑字时算出来就是原来那个灰值」就近归档——68%→#525252（原 #4d4d4d、#555555）、
+       44%→#8e8e8e（原 #8a8a8a、#8c8c8c、#8e8e8e、#959595、rgba(0,0,0,.4)）、20%→#cccccc，
+       默认观感基本不动（最多差一档）。这样把「界面默认文字颜色」换成别的颜色，这几档灰跟着一起变，
+       不必再为暗色写第二套灰，也不会出现「正文跟着变、灰字还是死的」 */
+    --ui-text-strong-color: color-mix(in srgb, var(--ui-text-color) 68%, transparent);
+    --ui-text-secondary-color: color-mix(in srgb, var(--ui-text-color) 44%, transparent);
+    --ui-text-placeholder-color: color-mix(in srgb, var(--ui-text-color) 20%, transparent);
 
     --markdown-alert-note-color: rgba(47, 129, 247, 1);
     --markdown-alert-note-bg-color: rgba(47, 129, 247, 0.06);
@@ -44,6 +92,88 @@
     --markdown-alert-warning-bg-color: rgba(210, 153, 34, 0.06);
     --markdown-alert-caution-color: rgba(248, 81, 73, 1);
     --markdown-alert-caution-bg-color: rgba(248, 81, 73, 0.06);
+}
+
+/* ------------------------------------------------------- 主题色（设置→外观→主题色）
+   上面 :root 里的 --main-color / --main-color-R/G/B 是全应用唯一的主题色来源，
+   实际取值由 settings-man.js 的 applyAmeThemeColor() 以行内样式盖在 <html> 上，改完即时生效。
+   界面上的用法固定三种：
+   1) 不透明：直接 var(--main-color)；
+   2) 带透明度：rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 原透明度)
+      —— 透明度照抄原值，换主题色只换色相，不改任何不透明度；
+   3) 内联 SVG 图标：模板里把颜色写死成 fill="#42b883" 这类呈现属性（散在 8 个组件、20 多处，
+      其中 MediaMan.vue 体积大不该动）。呈现属性的优先级低于任何 CSS 规则，
+      所以用属性选择器在这里统一覆盖，一条规则全站生效，模板一行都不用改。
+   不参与主题色的两块（与「界面字体放大倍数」同口径）：编辑器（Monaco）与渲染区
+   （#viewer-content、各 viewer 主题、打印页）。另外两处例外见下面「品牌标识」那条注释 */
+path[fill="#42b883"],
+path[fill="#42B883"],
+path[fill="#42b983"],
+path[fill="#42B983"] {
+    fill: var(--main-color);
+}
+
+/* 图标里的描边色同上一条 */
+[stroke="#42b983"],
+[stroke="#42B883"] {
+    stroke: var(--main-color);
+}
+
+/* 品牌与第三方标识不跟主题：welcome 页「Powered by」列表里的 Vue.js 徽标是自己的品牌色。
+   顶栏与默认页里那幅 AME 图标插画也不受影响——它用的是 <g fill="#42B883"> 加 #82B5AC 的自有两色，
+   上面只匹配带 fill 呈现属性的 path，匹配不到 g 与 rect */
+.powered-icon path[fill="#42b883"],
+.powered-icon path[fill="#42B883"] {
+    fill: #42b883;
+}
+
+/* 界面里选中的文字也用主题色染一层（原来没有自定义选区色，是系统蓝）。
+   透明度固定 0.25，不随主题色变化 */
+::selection {
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.25);
+}
+
+/* 编辑器与渲染区不归主题色管，选区还原成系统高亮色 */
+#viewer-content ::selection,
+.monaco-editor ::selection {
+    background-color: Highlight;
+    color: HighlightText;
+}
+
+/* 渲染区不吃界面主题色。内置 viewer 主题已经改用 --viewer-main-color，这条剩下的是兜住历史：
+   用户在「前往自定义主题...」里写的主题文件（落在 settings/themes/viewer-theme.*.css）大多照
+   内置主题改名前的写法用 var(--main-color)。给 #viewer-content 把旧变量重新声明成品牌绿，
+   自定义属性沿 DOM 继承，这些老主题在界面换色时表现完全不变，用户一个主题文件都不用重存。
+   渲染区一侧新写的样式一律用 --viewer-main-color，不要再引 --main-color。
+
+   同一条里顺手钉死正文颜色：内置的 default 主题是最早那份裸 CSS，:root 里没有 --viewer-* 变量，
+   也没给 #viewer-content 写 color，正文一直是「一路继承到 body」才拿到颜色。上面「界面默认文字颜色」
+   刚把 body 的 color 变成可读设置的变量，这条不补的话，用 default 主题时把界面文字改成白色，
+   正文就跟着变白字。兜底值写 #000000 而不是某个主题色：default 主题下取不到 --viewer-text-color，
+   算出来正好是原来继承 body 得到的那个黑，逐像素不变；声明了这个变量的主题，这里算出来的和主题
+   自己在 #viewer-content 上写的那条完全同值，谁赢都一样 */
+#viewer-content {
+    --main-color: #42b983;
+    --main-color-R: 66;
+    --main-color-G: 185;
+    --main-color-B: 131;
+    color: var(--viewer-text-color, #000000);
+}
+
+/* 正文里内联的 SVG 图标（用户在 Markdown 里直接贴的、Mermaid 之类画进正文的）命中的是上面那条
+   全局 path[fill] 规则，读的是界面变量。在渲染区内改读渲染区自己的变量，这样「单独给渲染区配色」
+   时正文里的图标一起跟着走。带 #viewer-content 前缀的权重(1,1,1) 高于全局那条(0,0,1)，盖得住；
+   .powered-icon 那条品牌例外在渲染区之外，不受影响 */
+#viewer-content path[fill="#42b883"],
+#viewer-content path[fill="#42B883"],
+#viewer-content path[fill="#42b983"],
+#viewer-content path[fill="#42B983"] {
+    fill: var(--viewer-main-color);
+}
+
+#viewer-content [stroke="#42b983"],
+#viewer-content [stroke="#42B883"] {
+    stroke: var(--viewer-main-color);
 }
 
 @font-face {

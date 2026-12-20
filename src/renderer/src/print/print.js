@@ -67,6 +67,20 @@ const setScale = (scale) => {
     return true;
 };
 
+// 页边距（英寸由主进程换算成CSS px 之后交过来，理由见 src/main/print/index.js 的
+// pagePaddingCssOf）。打印页的 body 拿它当内垫，边距于是是“画”出来的而不是 Chromium 留白，
+// 主题底色才能连边距带铺满整张纸。默认 0：鸿蒙位图链路刻意不注入这个，那边页边距由
+// PDF 拼版画，这里再垫一层就成了双倍边距
+const setPagePadding = (pixels) => {
+    if (started) {
+        throw new Error("page padding arrived after start");
+    }
+    const parsed = Number(pixels);
+    const safe = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 1024) : 0;
+    document.documentElement.style.setProperty("--ame-print-page-padding", `${safe}px`);
+    return true;
+};
+
 const appendBody = (chunk) => {
     if (started) {
         throw new Error("print body arrived after start");
@@ -351,6 +365,8 @@ window.__AME_PRINT_SET_THEME__ = setTheme;
 window.__AME_PRINT_SET_TITLE__ = setTitle;
 // 渲染区字体放大倍数：两条导出链路都在 START 之前注入
 window.__AME_PRINT_SET_SCALE__ = setScale;
+// 页边距内垫：只有 printToPDF 那条链路注入（鸿蒙位图链路的边距由PDF拼版画）
+window.__AME_PRINT_SET_PAGE_PADDING__ = setPagePadding;
 window.__AME_PRINT_APPEND_BODY__ = appendBody;
 window.__AME_PRINT_START__ = start;
 // 鸿蒙位图链路专用：先给排版计划，再 START；分页结果在 __AME_PRINT_PAGINATION__ 里

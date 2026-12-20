@@ -34,6 +34,12 @@ export class SqliteMan {
                 `x${needType ? ' INTEGER' : ""}`,
                 `y${needType ? ' INTEGER' : ""}`,
             ],
+            // 应用设置的键值表（目前只有「文件打开字符集」一项）。
+            // 加在最后一张：init() 里是按 Object.keys() 的下标取表的，插中间会把已有两张表错开
+            'AME_SETTINGS': [
+                `sKey${needType ? ' TEXT' : ""}`,
+                `sValue${needType ? ' TEXT' : ""}`,
+            ],
         };
     }
 
@@ -60,6 +66,12 @@ export class SqliteMan {
         connection.prepare(
             `INSERT INTO ${wdTable} ${wdColsWithoutType} SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM ${wdTable});`
         ).run(this.#windowW, this.#windowH, this.#windowX, this.#windowY);
+
+        // 检查设置键值表存不存在，如不存在就新建（老库升级到这一版时由这里补上，
+        // 表是空的，读设置拿不到值即视为「用户没设置过」）
+        let stTable = Object.keys(this.#historiesTable())[2];
+        let stCols = `(${this.#historiesTable()[stTable].join(", ")})`;
+        connection.prepare(`CREATE TABLE IF NOT EXISTS ${stTable} ${stCols};`).run();
         connection.close();
     }
 
@@ -110,6 +122,38 @@ export class SqliteMan {
         let hsTable = Object.keys(hsTableObject)[0];
         let connection = new this.#Sqlite3(this.#dbPath);
         connection.prepare(`DELETE FROM ${hsTable};`).run();
+        connection.close();
+    }
+
+    getSetting(sKey) {
+        // 读一个设置项；没有这条记录时返回空串，由调用方决定默认值
+        let stTableObject = this.#historiesTable(false);
+        let stTable = Object.keys(stTableObject)[2];
+        let stCols = stTableObject[stTable];
+        let connection = new this.#Sqlite3(this.#dbPath);
+        let res = connection.prepare(
+            `SELECT ${stCols[1]} FROM ${stTable} WHERE ${stCols[0]} = ? LIMIT 1;`
+        ).get(sKey); // 和 histories 一样：get 拿到对象是存在，undefined 是不存在
+        connection.close();
+        return res === undefined ? "" : res[stCols[1]];
+    }
+
+    setSetting(sKey, sValue) {
+        // 写一个设置项：有则改、无则插（键与值一律走 ? 绑定，不进 SQL 文本）
+        let stTableObject = this.#historiesTable(false);
+        let stTable = Object.keys(stTableObject)[2];
+        let stCols = stTableObject[stTable];
+        let connection = new this.#Sqlite3(this.#dbPath);
+        const exists = !!connection.prepare(
+            `SELECT ${stCols[0]} FROM ${stTable} WHERE ${stCols[0]} = ? LIMIT 1;`
+        ).get(sKey);
+        if (exists) {
+            connection.prepare(`UPDATE ${stTable} SET ${stCols[1]} = ? WHERE ${stCols[0]} = ?;`)
+                .run(sValue, sKey);
+        } else {
+            connection.prepare(`INSERT INTO ${stTable} (${stCols.join(", ")}) VALUES ${this.#placeholders(stCols)};`)
+                .run(sKey, sValue);
+        }
         connection.close();
     }
 

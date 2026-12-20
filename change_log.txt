@@ -13,11 +13,14 @@
 4. 新增了从“编辑”菜单打开查找工具栏的功能。
 5. 新增了调节渲染区字体大小的功能。
 6. 新增了拖入文件即可打开的功能。
+7. 新增了调节界面主题色的功能。
+8. 新增了可指定字符集编码打开和保存文件的功能。
+9. 新增了更换编辑区与渲染区主题样式的功能。
+10. 新增了自定义渲染区主题的主题编辑器功能。
 
 计划新增功能：
-1. 支持选择不同编码方式打开文件。
-2. 支持暗夜模式以及更改编辑器主题样式的功能。
-3. 支持导出.mdz时可选择将网络图片离线化打包
+1. 支持暗夜模式。
+2. 支持导出.mdz时可选择将网络图片离线化打包
 ...
 
 繁體中文
@@ -35,11 +38,14 @@
 4. 新增了從「編輯」選單開啟尋找工具列的功能。
 5. 新增了調節渲染區字型大小的功能。
 6. 新增了拖入檔案即可開啟的功能。
+7. 新增了調節介面主題色的功能。
+8. 新增了可指定字元集編碼開啟和儲存檔案的功能。
+9. 新增了更換編輯區與渲染區主題樣式的功能。
+10. 新增了自訂渲染區主題的主題編輯器功能。
 
 計劃新增功能：
-1. 支援選擇不同編碼方式開啟檔案。
-2. 支援暗夜模式以及更改編輯器主題樣式的功能。
-3. 支援匯出.mdz時可選擇將網路圖片離線化打包
+1. 支援暗夜模式。
+2. 支援匯出.mdz時可選擇將網路圖片離線化打包
 ...
 
 English
@@ -57,9 +63,12 @@ Added:
 4. Added a Find entry to the Edit menu.
 5. Added adjustable viewer font size.
 6. Added opening files by dropping them onto AME.
+7. Added adjustable interface theme color.
+8. Added choosing the text encoding used to open and save files.
+9. Added switchable editor and viewer themes.
+10. Added a Theme Editor for custom viewer themes.
 
 Planned:
-1. Support choosing the text encoding used to open a file.
-2. Support dark mode and changing the editor theme style.
-3. Support optionally packing network images offline when exporting .mdz
+1. Support dark mode.
+2. Support optionally packing network images offline when exporting .mdz
 ...

@@ -38,6 +38,17 @@ export const exportHtmlTemplate = (
     <style>
         ${rootVars}
         ${themeStyle}
+        /* 底色与正文色由主题在 :root 上声明的变量决定（--viewer-pane-bg / --viewer-text-color），
+           主题自己只写 #viewer-content 子树，body 这一层由模板来刷，暗色主题才不留白边 */
+        body {
+            background-color: var(--viewer-pane-bg, #ffffff);
+            /* 底纹与屏幕上一致（devtech 的方格纸），local 让格子跟着正文滚而不是钉在视口上 */
+            background-image: var(--viewer-pane-bg-image, none);
+            background-attachment: local;
+            color: var(--viewer-text-color, #2c3e50);
+            margin: 0;
+            padding: 20px 0;
+        }
     </style>
 ${styleTags}
 </head>

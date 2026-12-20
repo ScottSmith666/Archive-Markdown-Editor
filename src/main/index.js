@@ -6,7 +6,7 @@ import {mainWindow} from "./window";
 import {revealMainAfterSplash, splashWindow} from "./window/splash";
 import os from "os";
 import fs from "fs";
-import {defaultViewerTheme} from "./themes/default-viewer-theme";
+import {builtinViewerThemes} from "./themes/default-viewer-theme";
 import {registerMediaProtocolHandler, registerPrivilegedSchemes} from "./media-protocol";
 
 let Sqlite3;
@@ -27,6 +27,20 @@ if (!app.isPackaged) {
         ? require(path.join(__dirname, `..${path.sep}..${path.sep}node_modules${path.sep}better-sqlite3`))
         : require(path.join(unpackedRoot, `node_modules${path.sep}better-sqlite3`));
 }
+
+// 内置预览区主题落盘：一主题一个 viewer-theme.<主题名>.css，内容就是
+// src/main/themes/default-viewer-theme.js 里那份常量。只在文件不存在时写，所以用户改过的主题
+// 不会被覆盖回去；删掉的会在下次启动重新落回来（与原来 viewer-theme.default.css 的行为一致）。
+// 之后 app内预览、导出PDF的打印页、导出HTML、设置页示例预览取的都是这些磁盘文件，
+// 用户在「前往自定义主题...」里自建的主题和内置主题走的是同一条路（见 ipc/modules/themesIpc.js）
+const writeMissingBuiltinViewerThemes = (themesDirPath) => {
+    for (let themeName of Object.keys(builtinViewerThemes)) {
+        let themeFile = path.join(themesDirPath, `viewer-theme.${themeName}.css`);
+        if (!fs.existsSync(themeFile)) {
+            fs.writeFileSync(themeFile, builtinViewerThemes[themeName], "utf8");
+        }
+    }
+};
 
 let main;
 let splash;
@@ -86,14 +100,14 @@ if (!gotTheLock) {  // 当前打开多个实例
 
     app.whenReady().then(() => {
         const unpackedRoot = path.join(process.resourcesPath, 'app.asar.unpacked');
-        // 托盘只有 ~22px，用小尺寸专用档 icon-tray.png（字形加粗、拉链收成一条带），
+        // 托盘只有 ~22px，用小尺寸专用档 icon_tray.png（字形加粗、拉链收成一条带），
         // 大档 icon.png 在托盘尺寸下细笔画会被灰链切断而糊掉
         let trayIconPath = process.platform === "openharmony"
-            ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon-tray.png`)
+            ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon_tray.png`)
             : (
                 !app.isPackaged
-                    ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon-tray.png`)
-                    : path.join(unpackedRoot, `resources`, `icon-tray.png`)
+                    ? path.join(__dirname, `..${path.sep}..${path.sep}resources${path.sep}icon_tray.png`)
+                    : path.join(unpackedRoot, `resources`, `icon_tray.png`)
             );
         tray = new Tray(trayIconPath);
         tray.setContextMenu(trayMenu());
@@ -118,14 +132,12 @@ if (!gotTheLock) {  // 当前打开多个实例
 
             const themeStats = fs.statSync(path.join(settings_dir_path, "themes"));
             if (themeStats.isDirectory()) {  // 确认主题路径存在
-                if (!fs.existsSync(path.join(settings_dir_path, "themes", "viewer-theme.default.css"))) {
-                    fs.writeFileSync(path.join(settings_dir_path, "themes", "viewer-theme.default.css"), defaultViewerTheme, "utf8");
-                }
+                writeMissingBuiltinViewerThemes(path.join(settings_dir_path, "themes"));
             }
         } catch (e) {  // 没有该路径，就创建文件夹
             fs.mkdirSync(path.join(settings_dir_path, "themes"), { recursive: true });
-            // 生成默认主题
-            fs.writeFileSync(path.join(settings_dir_path, "themes", "viewer-theme.default.css"), defaultViewerTheme, "utf8");
+            // 生成内置主题
+            writeMissingBuiltinViewerThemes(path.join(settings_dir_path, "themes"));
         }
 
         menu();

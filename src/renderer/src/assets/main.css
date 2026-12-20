@@ -9,7 +9,14 @@ html, body {
     margin: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.06);
+    /* 界面空白处底色（设置→外观→界面空白处颜色）。这一层原来是 rgba(主题色, 0.06)，
+       白底之上那一点浅绿；现在底色本身可以换成任意色，主题色就只能作为一层叠加画在它上面
+       （background-image 永远合成在 background-color 之上），底色为白时与改动前逐像素一致。
+       文字默认颜色同条：只有这里给 color，界面里没写明颜色的文字才跟着走 */
+    background-color: var(--ui-blank-color);
+    background-image: linear-gradient(rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.06),
+    rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.06));
+    color: var(--ui-text-color);
 }
 
 .fonts {
@@ -54,6 +61,21 @@ html, body {
     font-size: calc(1rem * var(--ui-font-scale));
 }
 
+/* ===== 弹层边缘的淡白光晕 =====
+   各类大小的弹层（顶部提示条、捐赠、确认框、另存为/导出/导出PDF/文件属性、图片预览、
+   输入密码框）统一沿边缘描一圈淡白：内侧 1px 收边、外散 18px 柔光，把它们从半透明遮罩
+   （.modal）和界面底色里提出来，不再像「贴」在背景上。
+   两层都写死 px 不乘 --ui-font-scale（口径见 assets/base.css 顶部：box-shadow 乘倍数会改设计风格），
+   也不跟随主题色（跟随的话深色主题色会把这圈光染成深色，正好失去「提亮边缘」的作用） */
+.tip,
+.donate,
+.confirm-dialog,
+.save-as-dialog,
+.preview-dialog {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 0 18px 4px rgba(255, 255, 255, 0.35);
+}
+
 .tip {
     position: absolute;
     top: calc(100px * var(--ui-font-scale));
@@ -72,7 +94,7 @@ html, body {
     box-sizing: border-box;
     max-width: calc(100vw - 32px);
     min-height: calc(60px * var(--ui-font-scale));
-    background-color: white;
+    background-color: var(--ui-blank-color);
     z-index: 51;
     border-radius: 8px;
     padding-left: calc(40px * var(--ui-font-scale));
@@ -96,7 +118,7 @@ html, body {
     width: calc(540px * var(--ui-font-scale));
     max-width: calc(100vw - 32px);
     /*height: 400px;*/
-    background-color: white;
+    background-color: var(--ui-blank-color);
     z-index: 51;
     border-radius: 8px;
     padding: calc(20px * var(--ui-font-scale));
@@ -106,7 +128,7 @@ html, body {
     width: calc(60px * var(--ui-font-scale));
     height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
-    background-color: #42b883;
+    background-color: var(--main-color);
     color: white;
     text-align: center;
     line-height: calc(35px * var(--ui-font-scale));
@@ -119,12 +141,12 @@ html, body {
 
 .window-title {
     font-weight: bold;
-    color: rgb(71, 71, 71);
+    color: var(--ui-text-muted-color);
     font-size: large;
 }
 
 .window-subtitle {
-    color: rgb(71, 71, 71);
+    color: var(--ui-text-muted-color);
     font-size: x-small;
 }
 
@@ -173,7 +195,7 @@ html, body {
     width: calc(440px * var(--ui-font-scale));
     max-width: calc(100vw - 32px);
     /*height: 400px;*/
-    background-color: white;
+    background-color: var(--ui-blank-color);
     z-index: 51;
     border-radius: 8px;
     padding: calc(20px * var(--ui-font-scale));
@@ -183,7 +205,7 @@ html, body {
     min-width: calc(120px * var(--ui-font-scale));
     height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
-    background-color: #42b883;
+    background-color: var(--main-color);
     color: white;
     text-align: center;
     line-height: calc(35px * var(--ui-font-scale));
@@ -198,8 +220,8 @@ html, body {
     min-width: calc(120px * var(--ui-font-scale));
     height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
-    background-color: #ffffff;
-    color: #959595;
+    background-color: var(--ui-blank-color);
+    color: var(--ui-text-secondary-color);
     text-align: center;
     line-height: calc(35px * var(--ui-font-scale));
     cursor: pointer;
@@ -207,7 +229,7 @@ html, body {
 
 .confirm-dialog-cancel-button:hover {
     font-weight: bold;
-    background-color: #f3f3f3;
+    background-color: var(--ui-blank-press-color);
 }
 
 .save-as-dialog {
@@ -225,7 +247,7 @@ html, body {
     width: calc(440px * var(--ui-font-scale));
     max-width: calc(100vw - 32px);
     /*height: 400px;*/
-    background-color: white;
+    background-color: var(--ui-blank-color);
     z-index: 51;
     border-radius: 8px;
     padding: calc(20px * var(--ui-font-scale));
@@ -244,7 +266,7 @@ html, body {
     height: 90%;
     /* 本来就是按视口百分比取的宽，补一句 border-box 让那 20px padding 不再往外顶 */
     box-sizing: border-box;
-    background-color: white;
+    background-color: var(--ui-blank-color);
     z-index: 51;
     border-radius: 8px;
     padding: calc(20px * var(--ui-font-scale));
@@ -256,7 +278,11 @@ html, body {
 
 .save-as-input {
     padding: calc(10px * var(--ui-font-scale)) calc(15px * var(--ui-font-scale));
-    border: 1px solid #ccc;
+    /* 描边与底色都取自界面配色（原来是写死的 #ccc 与浏览器默认的白）：
+       底色换成夜灰后，输入框不再是一块白斑，描边也自动翻成深色下看得见的那一档 */
+    background-color: var(--ui-blank-color);
+    border: 1px solid var(--ui-blank-border-color);
+    color: var(--ui-text-color);
     border-radius: 8px; /* 圆角 */
     outline: none; /* 去掉点击时的蓝色外框 */
     transition: all 0.3s ease; /* 过渡动画 */
@@ -274,6 +300,27 @@ html, body {
     color: #aaa;
 }
 
+/* ===== 另存为弹窗里的「保存编码」一行 =====
+   说明文字占一小列、下拉吃剩余宽度：编码名长短差很多（'UTF-8' 到 'ISO-8859-1（Latin-1）'），
+   让下拉按内容取宽会把整个弹窗顶宽，所以这里 flex:1 + width:0，长名字由浏览器在框内截断。
+   字号乘 --ui-font-scale 的口径由 .save-as-input 那条承担，这里只给布局 */
+.save-as-encoding-label {
+    /* 允许收缩：界面字体倍数调大后文字变宽，锁死 auto 会把整行顶出弹窗，
+       放开收缩让说明文字在行内自己换行（宽度够时不参与收缩，排版与之前一致） */
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: calc(0.85rem * var(--ui-font-scale));
+    color: var(--ui-text-muted-color);
+}
+
+.save-as-encoding-select {
+    flex: 1 1 auto;
+    width: 0;
+    /* 最小宽度也乘字体倍数，但收在行宽以内：min-width 优先级高于 max-width，
+       所以只能在 min() 里收口，否则字体调到3倍时下拉会顶破弹窗（140px*3 已经超过弹窗内容宽） */
+    min-width: min(calc(140px * var(--ui-font-scale)), 100%);
+}
+
 .dialog-title-bar {
     display: flex;
     flex-direction: row;
@@ -283,7 +330,7 @@ html, body {
 }
 
 .close {
-    color: #8e8e8e !important;
+    color: var(--ui-text-secondary-color) !important;
     margin-left: calc(5px * var(--ui-font-scale));
     padding: calc(5px * var(--ui-font-scale));
     width: calc(15px * var(--ui-font-scale));
@@ -326,7 +373,7 @@ html, body {
     min-width: calc(120px * var(--ui-font-scale));
     height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
-    background-color: #42b883;
+    background-color: var(--main-color);
     color: white;
     text-align: center;
     line-height: calc(35px * var(--ui-font-scale));
@@ -378,7 +425,7 @@ html, body {
 .pdf-options-label {
     flex: 0 0 auto;
     margin-right: calc(10px * var(--ui-font-scale));
-    color: #4d4d4d;
+    color: var(--ui-text-strong-color);
 }
 
 .pdf-options-checkbox {
@@ -419,7 +466,7 @@ html, body {
 
 .file-props-label {
     flex: 0 0 calc(90px * var(--ui-font-scale));
-    color: #8a8a8a;
+    color: var(--ui-text-secondary-color);
     font-weight: bold;
 }
 

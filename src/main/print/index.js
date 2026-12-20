@@ -51,7 +51,8 @@ const PAPER_INCHES = {
 const DEFAULT_PAGE_SIZE = "A4";
 const LAYOUT_DPI = 96;
 
-// 页边距档位，单位英寸（printToPDF 的 margins 只认英寸）
+// 页边距档位，单位英寸。这份英寸数不再交给 printToPDF 的 margins，而是换算成打印页 body
+// 的内垫由页面自己画（理由见 pagePaddingCssOf），排版用的可印宽度也按同一个数算
 const MARGIN_PRESETS = {
     none: 0,
     narrow: 0.4,
@@ -99,6 +100,7 @@ const normalizeOptions = (raw) => {
     return {
         pageSize,
         landscape,
+        // 页边距的“意图值”（英寸）。落纸时由打印页的内垫实现，printToPDF 的 margins 一律传0
         margins: {top: margin, bottom: margin, left: margin, right: margin},
         printBackground: toBool(input.printBackground, true),
         scale: toClampedNumber(input.scale, 0.2, 2, 1),
@@ -114,6 +116,7 @@ const normalizeOptions = (raw) => {
 
 // 打印页排版用的视口宽高。mermaid 出图、MathJax 断行都是按“当前视口宽度”量出来的，
 // 视口比纸张宽，图就会在PDF里被裁掉一半，所以这里按“纸张减去页边距后的可印宽度”开窗口。
+// 页边距改成页面内垫之后，这个宽度和打印页里 body 内容盒的宽度是同一个数，量出来的图才对得上。
 const layoutSize = (options) => {
     const inches = PAPER_INCHES[options.pageSize];
     const [shortEdge, longEdge] = inches;
@@ -128,10 +131,52 @@ const layoutSize = (options) => {
     };
 };
 
-const footerTemplate = () =>
+/*
+ * 页边距换算成打印页 body 的内垫（CSS px）。
+ *
+ * 为什么不走 printToPDF 的 margins：margins 是 Chromium 在纸上留下的“不画区域”，页面的
+ * 主题底色（--viewer-pane-bg）只画得到内容区，边距那一条永远是纸白——暗色主题的PDF
+ * 就成了「深底正文飘在白纸上」。四种做法实测对比（Chromium m156，看每页四角的像素色）：
+ *   ① 保留 margins，用页眉页脚模板补底色：模板里的 background 根本不画，四角仍白；
+ *   ② 保留 margins，用 position:fixed 负外边距出血：被裁回内容区，四角仍白；
+ *   ③ margins 传0 + body padding：四角有色、左右每页都对，但第2页起正文贴住纸边
+ *      （盒子被分页切碎后，默认只有头一片带上内垫、尾一片带下内垫）；
+ *   ④ ③ 再加 box-decoration-break: clone：每一片都补齐上下内垫，四角有色，
+ *      且每页的上下左右留白与 ① 逐页对齐 —— 用的就是这条（见 print.css 的 body 规则）。
+ * 内垫要按 printToPDF 的 scale 反算：scale 是把整页缩着印，除掉 scale 纸面边距才不变
+ * （实测 scale 0.8 时左右边距与 scale 1 完全对齐）。
+ */
+const pagePaddingCssOf = (options) => Math.round(
+    options.margins.top * LAYOUT_DPI / (options.scale || 1)
+);
+
+/*
+ * 这一趟要不要把边距交给页面画。
+ *
+ * 只有一种情况不这么做：用户关掉「打印背景」。那一档要的就是省墨白纸，边距带上主题底色
+ * 正好反着来；此时继续用 printToPDF 的真 margins（Chromium 不画边距带 = 白纸），
+ * PDF 与本次改动前完全一致。实测顺带确认：printBackground 关掉时 Chromium 仍会把
+ * body 的底色画在内容区里，只是边距带留白——所以边距交不交出去，是这一档唯一的差别。
+ */
+const marginsInCssOf = (options) => options.printBackground;
+
+// 页脚模板用的正文色。页脚是 Chromium 自己排的独立小文档，拿不到打印页的CSS变量，
+// 写死 #666666 的话暗色主题的页脚会糊在深底里，所以把打印页上真正生效的正文色取回来。
+// 只认 #hex 与 rgb(a) 两种形状，形状不对就落回 #666666 —— 这个串要拼进页脚模板，
+// 除了这两种形状之外不能放过任何值
+const readPrintPageInkColor = async (contents) => {
+    const raw = await contents.executeJavaScript(
+        "(function () { try { return String(getComputedStyle(document.body).color); }"
+        + " catch (e) { return \"\"; } })()"
+    );
+    const text = String(raw).trim();
+    return /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]+\))$/.test(text) ? text : "#666666";
+};
+
+const footerTemplate = (inkColor) =>
     // 只放 Chromium 认的那几个类名（date/title/url/pageNumber/totalPages），
-    // 不插任何外部字符串，标题走 document.title
-    `<div style="width:100%;font-size:9px;text-align:center;color:#666666;">`
+    // 标题走 document.title；唯一的外部值是已经校验过形状的正文色
+    `<div style="width:100%;font-size:9px;text-align:center;color:${inkColor};">`
     + `<span class="date"></span>&nbsp;&nbsp;<span class="title"></span>`
     + `&nbsp;&nbsp;<span class="pageNumber"></span>&nbsp;/&nbsp;<span class="totalPages"></span>`
     + `</div>`;
@@ -295,6 +340,13 @@ const runExport = async (htmlContent, rawOptions, exportPdfFullPath, themeCss) =
         await printWindow.webContents.executeJavaScript(
             `window.__AME_PRINT_SET_SCALE__(${JSON.stringify(options.viewerFontScale)})`
         );
+        // 页边距也必须在 START 之前落地：断页与 MathJax 量的是“已经带内垫”的盒模型。
+        // “不打印背景”那一档要给的是省墨白纸，所以那边距也不该带色，见 marginsInCssOf
+        await printWindow.webContents.executeJavaScript(
+            `window.__AME_PRINT_SET_PAGE_PADDING__(${JSON.stringify(
+                marginsInCssOf(options) ? pagePaddingCssOf(options) : 0
+            )})`
+        );
 
         await injectBody(printWindow.webContents, htmlContent);
         await waitForRendered(printWindow.webContents);
@@ -302,7 +354,10 @@ const runExport = async (htmlContent, rawOptions, exportPdfFullPath, themeCss) =
         const pdfArguments = {
             pageSize: options.pageSize,
             landscape: options.landscape,
-            margins: options.margins,
+            // 打印背景时传0，边距由打印页画，主题底色才铺得满整张纸（见 marginsInCssOf）
+            margins: marginsInCssOf(options)
+                ? {top: 0, bottom: 0, left: 0, right: 0}
+                : options.margins,
             scale: options.scale,
             printBackground: options.printBackground,
             displayHeaderFooter: options.displayHeaderFooter,
@@ -311,7 +366,9 @@ const runExport = async (htmlContent, rawOptions, exportPdfFullPath, themeCss) =
             generateDocumentOutline: options.generateDocumentOutline,
         };
         if (options.displayHeaderFooter) {
-            pdfArguments.footerTemplate = footerTemplate();
+            pdfArguments.footerTemplate = footerTemplate(
+                await readPrintPageInkColor(printWindow.webContents)
+            );
         }
         if (options.pageRanges) {
             pdfArguments.pageRanges = options.pageRanges;

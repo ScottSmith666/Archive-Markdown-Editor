@@ -12,7 +12,8 @@ p {
 
 .nav {
     position: relative;
-    background-color: white;
+    /* 菜单条的空白底色跟随「界面空白处颜色」（原来是写死的 white） */
+    background-color: var(--ui-blank-color);
     border-bottom: 1px solid #e3e3e3;
     /* 顶栏是「界面字体放大倍数」要放大的第一条横栏：字号按倍数走，栏高跟着一起长，
        否则倍数调到 3 时菜单文字（36px）会被 30px 的栏高裁掉。
@@ -55,7 +56,7 @@ p {
     min-width: calc(200px * var(--ui-font-scale));
     width: max-content;
     max-width: calc(100vw - 16px);
-    background-color: white;
+    background-color: var(--ui-blank-color);
     transition: opacity 0.2s;
     position: fixed;
 }
@@ -74,7 +75,7 @@ p {
 }
 
 .menu-element:hover {
-    background-color: #fafafa;
+    background-color: var(--ui-blank-hover-color);
     color: var(--main-color);
     font-weight: bold;
 }
@@ -120,10 +121,11 @@ p {
     flex: 0 0 auto;
     /* 箭头是符号不是文案，不参与 i18n，也就不能被普惠体之类的正文字体影响行宽 */
     font-family: Arial, "Segoe UI Symbol", sans-serif;
-    /* › 这个字符本身在 em 里偏小，字号要比菜单文字大一档才看得清；颜色与竖分隔线同灰 */
+    /* › 这个字符本身在 em 里偏小，字号要比菜单文字大一档才看得清；
+       颜色与下面的竖分隔线（.break）取同一档灰，两者都跟着「界面默认文字颜色」走 */
     font-size: calc(1.1rem * var(--ui-font-scale));
     line-height: 1;
-    color: #8e8e8e;
+    color: var(--ui-text-secondary-color);
     padding-right: calc(10px * var(--ui-font-scale));
 }
 
@@ -136,6 +138,51 @@ p {
     left: 100%;
     /* 向外开时压掉几个像素，两级菜单看起来是一套而不是一直角 */
     margin-left: calc(-4px * var(--ui-font-scale));
+}
+
+/* 「编辑」→「文件打开字符集」的子菜单：候选是 iconv-lite 支持的全部文本编码（一百多项），
+   不限高就会一路顶出屏幕下沿，够不着也滚不到。这里限到视口内并让它自己滚，
+   宽度仍由 .menu 的 max-content 按最长的编码名取。max-height 用 vh 不乘 --ui-font-scale
+   （乘了等于没限：字体放大时可视条目数会莫名变少），条目本身的字号仍走倍数。
+   这里的 80px 只是没有 JS 时的兜底：MenuBar.vue 的 placeSubMenuFlyout 会在展开时按量到的
+   父菜单项顶沿重算一道行内 max-height，因为这个 80px 不跟倍数放大，3 倍下会多出一截滚不到的尾巴 */
+.encoding-menu-expand {
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    /* 滚轮滚动时高亮条目会跟着滚出视野，这里只是普通菜单，不需要 scroll-snap */
+    overscroll-behavior: contain;
+}
+
+/* 编码条目：左端一枚勾，右边编码名。勾用 visibility 而不是 v-if，
+   没勾的那些行也要把这一格的宽度占住，编码名才在一条竖线上 */
+.encoding-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: calc(6px * var(--ui-font-scale));
+    padding-left: calc(10px * var(--ui-font-scale));
+    padding-right: calc(10px * var(--ui-font-scale));
+}
+
+.encoding-item p {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.encoding-check {
+    flex: 0 0 auto;
+    width: calc(14px * var(--ui-font-scale));
+    text-align: center;
+    font-size: calc(0.75rem * var(--ui-font-scale));
+    line-height: 1;
+    /* 勾跟着「设置→外观→主题色」走，跟菜单项 hover 时染色的口径一致 */
+    color: var(--main-color);
+    font-weight: bold;
+    visibility: hidden;
+}
+
+.encoding-check-on {
+    visibility: visible;
 }
 
 /* 顶到视口右沿时整份翻到左边开。开向由 MenuBar.vue 量出来再挂这个类，
@@ -199,7 +246,7 @@ p {
     /* 竖分隔线按 border 同口径不放大，3 倍下变成 3px 的黑条会明显变粗 */
     width: 1px;
     height: 70%;
-    background-color: #8e8e8e;
+    background-color: var(--ui-text-secondary-color);
     margin-left: calc(10px * var(--ui-font-scale));
     opacity: 40%;
 }

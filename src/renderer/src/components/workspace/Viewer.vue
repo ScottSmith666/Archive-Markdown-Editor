@@ -188,7 +188,7 @@ onBeforeRouteUpdate((to, from) => {
 // methods
 const render = async (content) => {
     if (content === '') {
-        content = '<div style="color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.35);'
+        content = '<div style="color: rgba(var(--viewer-main-color-R), var(--viewer-main-color-G), var(--viewer-main-color-B), 0.35);'
             + ` user-select: none; font-weight: bold; font-size: 2rem; padding-top: 20px;">${i18nStore.langPackage[settingsManStore.lang].renderPlaceholder}</div>`;
     }
 

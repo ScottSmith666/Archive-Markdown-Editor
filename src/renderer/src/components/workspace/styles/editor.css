@@ -4,9 +4,14 @@
     -moz-box-flex: 1.0;
     -webkit-box-flex: 1.0;
     padding-left: 5px;
-    background-color: white;
+    /* 这层是包在Monaco外面的容器，Monaco只画自己那块矩形，左边这5px padding会把底色露出来。
+       写死white在深色「界面空白处颜色」下就是一条白边，所以跟着设置走 */
+    background-color: var(--ui-blank-color);
 }
 
 #editor {
-    height: calc(100% - 15px);
+    /* 原来的 calc(100% - 15px) 是 1.2.4 加底部状态栏（commit 8249cfb5）时重复扣的那一次：
+       .workspace-page 的高度里已经扣过状态栏，.editor 作为它的 flex item，100% 就是净高，
+       这里再减 15px 只会让Monaco比栏位矮一截、把父容器底色露出来。Monaco 是 automaticLayout，直接铺满 */
+    height: 100%;
 }

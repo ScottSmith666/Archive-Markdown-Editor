@@ -1,6 +1,6 @@
 /**
  * ----工具页编辑器核心----
- * 为“LaTeX编辑器”与“Mermaid编辑器”提供：
+ * 为“LaTeX编辑器”“Mermaid编辑器”“主题编辑器”提供：
  *   1. LaTeX / Mermaid 两种语言的 Monaco 注册（Monarch 词法 + 括号/缩进配置）
  *   2. 两种语言的智能提示（CompletionItemProvider）
  *   3. 编辑器实例的单例挂载与释放（切换标签页不丢内容、不泄漏实例）
@@ -22,9 +22,13 @@ import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/cont
 import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/clipboard/browser/clipboard.js';
 import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/inlineCompletions/browser/inlineCompletions.contribution.js';
 import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
+// 「主题编辑器」用CSS语言。Editor.vue / Settings.vue 那边 import 的是全量随包语言表，
+// 这里只单挂 CSS 这一条（词法器按需加载），免得把上百种语言拽进工具页的chunk。
+// CSS 是随包语言，不需要像 latex / mermaid 那样自己写 Monarch，见下面 registerToolLanguageOnce
+import '../../../../../libs/third_party/monaco-editor/esm/vs/languages/definitions/css/register.js';
 
-// import monaco editor themes
-import Themes from '../../../../../libs/third_party/monaco-editor-themes';
+// 内置编辑器主题（设置里「编辑区主题设置」那9个非Monaco自带的名字）在注册点统一注册
+import { registerBuiltinEditorThemes } from '../../monaco-builtin-editor-themes.js';
 
 import { effectScope, watch } from "vue";
 import { useSettingsManStore } from "../../store/settings-man";
@@ -32,9 +36,8 @@ import { getSuggestMetrics } from "../../monaco-widget-scale.js";
 
 // 每种语言对应一个常驻编辑器实例（标签页切换时组件会重挂，实例复用才能保留撤销栈与滚动位置）
 const editorRegistry = new Map();
-// 语言与主题的注册只做一次
+// 语言注册只做一次（主题注册收到 monaco-builtin-editor-themes.js，那里自带once守卫）
 const registeredLanguages = new Set();
-let themesRegistered = false;
 
 /**
  * HTML转义，预览区注入源码前必须调用，防止源码里的标签被当作HTML执行
@@ -46,24 +49,6 @@ export const escapeHtml = (text) => {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
-};
-
-const registerThemesOnce = () => {
-    if (themesRegistered) {
-        return;
-    }
-    themesRegistered = true;
-    const editorApi = monaco.editor;
-    Themes.register("github-light", Themes.themes.light.github, editorApi);
-    Themes.register("atom-light", Themes.themes.light.atom, editorApi);
-    Themes.register("material-light", Themes.themes.light.material, editorApi);
-
-    Themes.register("darcula", Themes.themes.dark.darcula, editorApi);
-    Themes.register("material-dark", Themes.themes.dark.material, editorApi);
-    Themes.register("atom-dark", Themes.themes.dark.atom, editorApi);
-    Themes.register("github-dark", Themes.themes.dark.github, editorApi);
-    Themes.register("one-dark-pro", Themes.themes.dark["one-dark-pro"], editorApi);
-    Themes.register("monokai-pro", Themes.themes.dark["monokai-pro"], editorApi);
 };
 
 // ---------------------------------------------------------------- LaTeX 语言
@@ -768,6 +753,7 @@ const registerToolLanguageOnce = (language) => {
     } else if (language === 'mermaid') {
         registerMermaidLanguage();
     }
+    // 'css'（主题编辑器）不在这里注册：它是随包语言，由文件顶部那条 register.js import 挂上
 };
 
 // ------------------------------------------------------- 编辑器实例生命周期
@@ -863,7 +849,7 @@ const destroyEntry = (entry) => {
  * @returns {{editor: object, release: Function}}
  */
 export const acquireToolEditor = ({ language, container, model, pageid, isPageAlive }) => {
-    registerThemesOnce();
+    registerBuiltinEditorThemes(monaco.editor);
     registerToolLanguageOnce(language);
 
     let entry = editorRegistry.get(language);

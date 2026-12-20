@@ -1,0 +1,214 @@
+/* ------------------------------------------------------主题编辑器工具页
+   分栏、标题体系、编辑器挂载框全部沿用 tool-editor.css，这里只补三样东西：
+   顶部那条「请及时保存」警告、右栏的主题名称表单、以及「管理」展开出来的主题清单。
+   尺寸一律乘 --ui-font-scale（与其它工具页同口径）；描边与圆角不乘倍数（乘了会改设计风格）；
+   配色一律从 --main-color 取或用它的不透明度变体，界面主题色一改就跟着改，
+   口径见 assets/base.css 的「主题色」注释块 */
+
+.theme-warning {
+    box-sizing: border-box;
+    width: 100%;
+    flex: none;
+    margin-top: calc(10px * var(--ui-font-scale));
+    padding: calc(6px * var(--ui-font-scale)) calc(10px * var(--ui-font-scale));
+    border-left: 3px solid var(--main-color);
+    border-radius: 8px;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.12);
+    color: #4a5560;
+    font-size: calc(13px * var(--ui-font-scale));
+    line-height: 1.6;
+    /* 警告语是要给人看全的，宁可换行也不许截断 */
+    overflow-wrap: anywhere;
+}
+
+/* 右栏那块带边框的面板：外框与左边的 .editor-mount 同款，两栏看着是一对 */
+.theme-form {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    row-gap: calc(12px * var(--ui-font-scale));
+    padding: calc(12px * var(--ui-font-scale));
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    /* 主题攒多了、或窄窗口里堆叠出删除确认行，都在面板内部滚，不把整页撑高 */
+    overflow-y: auto;
+}
+
+.theme-name-input {
+    box-sizing: border-box;
+    width: 100%;
+    /* 整栏拉满，但收一个上限：带鱼屏下别拉成一米长的输入框 */
+    max-width: calc(320px * var(--ui-font-scale));
+    padding: calc(5px * var(--ui-font-scale)) calc(7px * var(--ui-font-scale));
+    border: none;
+    border-bottom: 1px solid #ccc;
+    border-radius: 5px;
+    outline: none;
+    transition: all 0.3s ease;
+    font-size: calc(14px * var(--ui-font-scale));
+    /* 外层 .tool-editor-container 是 user-select: none，输入框得单独放开 */
+    user-select: text;
+}
+
+.theme-name-input:focus {
+    border-color: var(--main-color);
+    box-shadow: 0 0 8px rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.2);
+}
+
+.theme-name-input::placeholder {
+    color: #aaa;
+}
+
+.theme-button-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    /* 窄栏里宁可换行，也不把「保存」挤出面板 */
+    flex-wrap: wrap;
+    row-gap: calc(6px * var(--ui-font-scale));
+}
+
+/* 「管理」是描边按钮，与实心的「保存」（全局 .confirm-dialog-confirm-button）拉开主次 */
+.theme-manage-button {
+    box-sizing: border-box;
+    min-width: calc(96px * var(--ui-font-scale));
+    height: calc(35px * var(--ui-font-scale));
+    line-height: calc(33px * var(--ui-font-scale));
+    border: 1px solid var(--main-color);
+    border-radius: 10px;
+    background-color: var(--ui-blank-color);
+    color: var(--main-color);
+    text-align: center;
+    font-size: calc(14px * var(--ui-font-scale));
+    cursor: pointer;
+}
+
+.theme-manage-button:hover {
+    font-weight: bold;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.12);
+}
+
+.theme-manage-button-selected {
+    font-weight: bold;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.2);
+}
+
+/* 全局那枚实心按钮默认120px起步，这里与「管理」对齐到同一档 */
+.theme-save-button {
+    min-width: calc(96px * var(--ui-font-scale));
+    font-size: calc(14px * var(--ui-font-scale));
+}
+
+/* ----「管理」展开后的主题清单---- */
+.theme-manage-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    row-gap: calc(6px * var(--ui-font-scale));
+    padding-top: calc(10px * var(--ui-font-scale));
+    border-top: 1px dashed rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.35);
+}
+
+.theme-manage-empty {
+    color: #6a737d;
+    font-size: calc(13px * var(--ui-font-scale));
+}
+
+.theme-manage-item {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    /* 名字长的、加上展开成的「确认删除？是/否」，宽度不够就整体换行 */
+    flex-wrap: wrap;
+    row-gap: calc(4px * var(--ui-font-scale));
+    column-gap: calc(8px * var(--ui-font-scale));
+    padding: calc(4px * var(--ui-font-scale)) calc(8px * var(--ui-font-scale));
+    border: 1px solid rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.35);
+    border-radius: 8px;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.06);
+}
+
+.theme-manage-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: calc(14px * var(--ui-font-scale));
+    cursor: pointer;
+    /* 主题名再长也不许把右边的删除按钮顶出面板 */
+    overflow-wrap: anywhere;
+}
+
+.theme-manage-name:hover {
+    font-weight: bold;
+    color: var(--main-color);
+}
+
+.theme-delete-button {
+    flex: none;
+    font-size: calc(13px * var(--ui-font-scale));
+    color: #b41d23;
+    cursor: pointer;
+    padding-left: calc(6px * var(--ui-font-scale));
+    padding-right: calc(6px * var(--ui-font-scale));
+}
+
+.theme-delete-button:hover {
+    font-weight: bold;
+}
+
+.theme-delete-confirm {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    row-gap: calc(4px * var(--ui-font-scale));
+}
+
+.theme-delete-question {
+    font-size: calc(13px * var(--ui-font-scale));
+    color: #6a737d;
+}
+
+/* 行内的小号是/否：全局那两枚确认按钮120px起步，塞在一行里太大了 */
+.theme-delete-yes,
+.theme-delete-no {
+    box-sizing: border-box;
+    min-width: calc(52px * var(--ui-font-scale));
+    height: calc(26px * var(--ui-font-scale));
+    line-height: calc(24px * var(--ui-font-scale));
+    border: 1px solid var(--main-color);
+    border-radius: 8px;
+    text-align: center;
+    font-size: calc(13px * var(--ui-font-scale));
+    cursor: pointer;
+}
+
+.theme-delete-yes {
+    background-color: var(--main-color);
+    border-color: var(--main-color);
+    color: #ffffff;
+}
+
+.theme-delete-no {
+    background-color: var(--ui-blank-color);
+    color: var(--ui-text-secondary-color);
+}
+
+.theme-delete-yes:hover,
+.theme-delete-no:hover {
+    font-weight: bold;
+}
+
+/* 窄窗口（tool-editor.css 在这里把两栏改成上下堆叠）：右栏表单不再竖着占半屏，
+   改成按内容长短占位，把高度让给左边的CSS编辑器 */
+@media (max-width: 819px) {
+    .theme-form {
+        flex: none;
+    }
+}

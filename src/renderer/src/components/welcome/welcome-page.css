@@ -75,7 +75,7 @@
 
 .subtitle {
     font-weight: bold;
-    color: rgba(0, 0, 0, 0.4);
+    color: var(--ui-text-secondary-color);
     font-size: calc(0.8rem * var(--ui-font-scale));
 }
 
@@ -99,13 +99,15 @@
     border-radius: 5px;
 }
 
+/* 主题色项。原来的 #42b98330 里 0x30/255 ≈ 0.188，这里的不透明度照抄，只把色相交给主题色 */
 .options:hover {
-    background-color: #42b98330;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.188);
     cursor: pointer;
     font-weight: bold;
-    color: #42b983;
+    color: var(--main-color);
 }
 
+/* 「设置...」与「退出AME」的高亮按需求固定，不随主题色变（本来就是蓝/红，不是主题绿） */
 .settings:hover {
     background-color: #0969DA30;
     cursor: pointer;
@@ -135,11 +137,11 @@
 }
 
 .recent-file-unit:hover {
-    background-color: #42b98330;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.188);
 }
 
 .access-file:hover {
-    color: #42b983;
+    color: var(--main-color);
     cursor: pointer;
 }
 
@@ -152,7 +154,7 @@
 }
 
 .block {
-    background-color: #42b983;
+    background-color: var(--main-color);
     width: calc(5px * var(--ui-font-scale));
     height: calc(20px * var(--ui-font-scale));
 }
@@ -192,7 +194,7 @@
 
 .access-file-path {
     font-size: calc(12px * var(--ui-font-scale));
-    color: #8c8c8c;
+    color: var(--ui-text-secondary-color);
 }
 
 .last-open-date-time {
@@ -216,7 +218,7 @@
 }
 
 .powered-text {
-    color: rgba(0, 0, 0, 0.4);
+    color: var(--ui-text-secondary-color);
     font-size: calc(0.8rem * var(--ui-font-scale));
 }
 

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import {rm} from "fs/promises";
-import {copyFolderOnHarmony, execCommand} from "./common";
+import {copyFolderOnHarmony, hideDirOnWindows} from "./common";
 import {mdzUtils} from "./env";
 
 // ===== mdz 包格式与解包辅助层 =====
@@ -101,10 +101,8 @@ export const extractMdzContent = async (filePath, dirPath, pureFileName, passwor
     } finally {
         await rm(stageDir, {recursive: true, force: true});
     }
-    if (process.platform === "win32") {
-        // Windows平台运行 attrib +h "X:/path/to/folder" 命令隐藏文件夹
-        await execCommand(`attrib +h "${workDir}"`);
-    }
+    // win32平台给解包工作目录加隐藏属性（非win32平台该函数内部直接返回）
+    await hideDirOnWindows(workDir);
     return await findMdzMainMdPath(path.join(workDir, MDZ_CONTENTS_DIR));
 };
 

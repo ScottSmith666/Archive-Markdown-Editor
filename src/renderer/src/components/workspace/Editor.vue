@@ -11,8 +11,8 @@ import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/inli
 import '../../../../../libs/third_party/monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
 import './suggestions.js';
 
-// import monaco editor themes
-import Themes from "../../../../../libs/third_party/monaco-editor-themes";
+// 内置编辑器主题（设置里「编辑区主题设置」那9个非Monaco自带的名字）在注册点统一注册
+import {registerBuiltinEditorThemes} from "../../monaco-builtin-editor-themes.js";
 
 // get Vue API
 import {nextTick, onMounted, ref, watch} from "vue";
@@ -118,16 +118,7 @@ onMounted(() => {
     let monacoEditorObj = monaco.editor;
 
     // 注册编辑器样式
-    Themes.register("github-light", Themes.themes.light.github, monacoEditorObj);
-    Themes.register("atom-light", Themes.themes.light.atom, monacoEditorObj);
-    Themes.register("material-light", Themes.themes.light.material, monacoEditorObj);
-
-    Themes.register("darcula", Themes.themes.dark.darcula, monacoEditorObj);
-    Themes.register("material-dark", Themes.themes.dark.material, monacoEditorObj);
-    Themes.register("atom-dark", Themes.themes.dark.atom, monacoEditorObj);
-    Themes.register("github-dark", Themes.themes.dark.github, monacoEditorObj);
-    Themes.register("one-dark-pro", Themes.themes.dark["one-dark-pro"], monacoEditorObj);
-    Themes.register("monokai-pro", Themes.themes.dark["monokai-pro"], monacoEditorObj);
+    registerBuiltinEditorThemes(monacoEditorObj);
 
     monacoInstance = monacoEditorObj.create(document.getElementById("editor"), {
         automaticLayout: true,

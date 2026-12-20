@@ -5,7 +5,16 @@
     width: 50%;
     -moz-box-flex: 1.0;
     -webkit-box-flex: 1.0;
-    background-color: white;
+    /* 底色交给当前预览区主题（主题在 :root 上声明 --viewer-pane-bg）。暗色主题没有这一条
+       就会出现「深色正文块飘在白格子上」。主题自己不许写 body/界面类名，只能把这个变量
+       交给 AME 自己的样式来读，口径见 src/main/themes/default-viewer-theme.js 顶部的边界说明 */
+    background-color: var(--viewer-pane-bg, white);
+    /* 底纹走同一个口子：主题只在 :root 上声明 --viewer-pane-bg-image（内置主题里目前只有
+       devtech 的半厘米方格纸用它），这一格仍由 AME 自己的样式来铺。local 是关键：默认值
+       scroll 会让方格钉在窗口上、正文从它底下溜走，local 才是“方格跟着正文滚”，
+       像一整张长格纸；没声明底纹的主题这里是 none，写 local 不起作用 */
+    background-image: var(--viewer-pane-bg-image, none);
+    background-attachment: local;
     /*height: 100%;*/
     overflow-y: scroll;
     overflow-x: hidden;
@@ -67,7 +76,7 @@
 .viewer-font-scale-slider::-webkit-slider-runnable-track {
     height: calc(3px * var(--ui-font-scale));
     border-radius: 2px;
-    background: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.3);
+    background: rgba(var(--viewer-main-color-R), var(--viewer-main-color-G), var(--viewer-main-color-B), 0.3);
 }
 
 .viewer-font-scale-slider::-webkit-slider-thumb {
@@ -78,7 +87,7 @@
     margin-top: calc(-4.5px * var(--ui-font-scale));
     border: none;
     border-radius: 50%;
-    background: var(--main-color);
+    background: var(--viewer-main-color);
 }
 
 /* 去除针对所有带 tabindex 的元素或 input的外框或阴影 */
@@ -103,6 +112,9 @@ button:focus {
     font-size: calc(1rem * var(--ui-font-scale));
     width: calc(200px * var(--ui-font-scale));
     background-color: white;
+    /* 底色是上面这层写死的白，所以文字也得写死：它是浮层，正文颜色归主题管、界面底色归设置管，
+       在这里继承谁都不对。「界面默认文字颜色」设成白之后就变白字白底了 */
+    color: #000000;
     transition: opacity 0.2s;
     position: fixed;
     z-index: 12;
@@ -165,7 +177,7 @@ button:focus {
 }
 
 .toc-title-block {
-    background-color: var(--main-color);
+    background-color: var(--viewer-main-color);
     width: calc(4px * var(--ui-font-scale));
     height: calc(1rem * var(--ui-font-scale));
     margin-right: calc(4px * var(--ui-font-scale));

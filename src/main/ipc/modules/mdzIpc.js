@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 import {rm} from "fs/promises";
 import os from "os";
-import {copyOnHarmony, execCommand} from "./common";
+import {copyOnHarmony, hideDirOnWindows} from "./common";
 import {mdzUtils} from "./env";
 import {pathExists, mdzWorkDirPath, MDZ_CONTENTS_DIR, MDZ_MEDIA_DIR, MDZ_CACHE_EXT} from "./mdzPackage";
 
@@ -14,10 +14,8 @@ export const mdzIpc = (dialogs) => {
         const workDir = mdzWorkDirPath(purePath, pureFileName);
         try {
             await fs.promises.mkdir(path.join(workDir, MDZ_CONTENTS_DIR, MDZ_MEDIA_DIR), {recursive: true});
-            if (process.platform === "win32") {
-                // Windows平台运行 attrib +h "X:/path/to/folder" 命令隐藏文件夹
-                await execCommand(`attrib +h "${workDir}"`);
-            }
+            // win32平台给解包工作目录加隐藏属性（非win32平台该函数内部直接返回）
+            await hideDirOnWindows(workDir);
             return {"success": true, "message": "创建文件夹成功"};
         } catch (e) {
             return {"success": false, message: `${e.name}: ${e.message}`};

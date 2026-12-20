@@ -103,6 +103,9 @@ export const useTabManStore = defineStore("tab-man", {
                 "monacoEditorModel": markRaw(model),
                 "encrypted": object.encrypted ? (object.encrypted === true) : false,
                 "password": object.password ? object.password : "",
+                // 这个文件打开时用的字符集编码（id，如 "utf8"、"gbk"）。「保存」按它原样写回，
+                // 免得用 GBK 打开的文件存一次就变成 UTF-8。无标题文档为空串，写入时主进程按 UTF-8 处理
+                "fileEncoding": object.fileEncoding ? object.fileEncoding : "",
                 "viewState": null,
             }));
             this.tabList.set(filePageID, newPageObject);

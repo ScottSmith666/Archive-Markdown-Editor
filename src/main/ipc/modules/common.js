@@ -1,11 +1,20 @@
 import fs from "fs";
 import path from "path";
 
-// main 层只跑一次系统命令：Windows 下给 mdz 解包目录加 attrib +h 隐藏属性。
+// main 层唯一一处系统命令：Windows 下给 mdz 解包目录加 attrib +h 隐藏属性。
 // 这里统一包成 promise 供 mdzPackage / mdzIpc 共用；沿用 require 写法，
 // 与 electron-vite 打出来的 CJS 产物一致（main 层没有 "type": "module"）。
 const util = require("util");
-export const execCommand = util.promisify(require("child_process").exec);
+const execFileCommand = util.promisify(require("child_process").execFile);
+
+// 给目录加 Windows 隐藏属性，非 win32 平台为空操作。
+// 刻意用 execFile + 参数数组而不是 exec + 模板字符串拼命令：execFile 不经过 cmd.exe，
+// 命令名与参数直接交给 CreateProcess 按 Windows 参数转义规则传递，目录名里出现
+// 双引号、& | > ^ ` $(...) 等字符时只会当成路径本身，不会被拼成额外的命令执行。
+export const hideDirOnWindows = async (dirPath) => {
+    if (process.platform !== "win32") return;
+    await execFileCommand("attrib", ["+h", dirPath]);
+};
 
 export const setOpenedFileHistory = (sqliteMan, fileName, filePath, openTime) => {
     // 成功打开文件后，将一条记录写入sqlite，一条记录包括：文件名、文件路径和打开时间str

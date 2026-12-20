@@ -31,7 +31,12 @@ export const exportIpc = (dialogs) => {
         copyPasteMediaPathArray,
         exportHtmlFullPath,
         exportHtmlMediaFolderPath,
-        exportHtmlContent) => {
+        exportHtmlContent,
+        // viewerThemeCss：用户在「预览区主题设置」里选中的那一份主题CSS，由渲染进程走
+        // get-viewer-theme 取来（读的是 ~/.ame_conf/themes/viewer-theme.<名>.css，内置主题与
+        // 用户自建主题同一来源）。以前导出HTML固定用内置默认主题，屏幕上一种观感、导出的文件
+        // 又是另一种；现在和导出PDF同一口径。没传或传空时落回内置默认主题，与以前一致
+        viewerThemeCss) => {
         try {
             if (copyPasteMediaPathArray.length !== 0) {
                 await fs.promises.mkdir(exportHtmlMediaFolderPath);
@@ -42,9 +47,12 @@ export const exportIpc = (dialogs) => {
             // 把mermaid与prism的js/css一并复制进多媒体的“导出文件名.media_dir”，
             // 让导出的html不依赖CDN，离线也能高亮代码、渲染流程图
             const exportAssets = await prepareExportAssets(exportHtmlMediaFolderPath);
+            const themeCss = (typeof viewerThemeCss === "string" && viewerThemeCss.trim() !== "")
+                ? viewerThemeCss
+                : defaultViewerTheme;
             await fs.promises.writeFile(exportHtmlFullPath, exportHtmlTemplate(
                 rootVars,
-                defaultViewerTheme,
+                themeCss,
                 exportHtmlContent,
                 exportAssets
             ));

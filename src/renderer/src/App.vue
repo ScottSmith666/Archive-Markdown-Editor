@@ -1,5 +1,5 @@
 <script setup>
-import {nextTick, onMounted, ref} from "vue";
+import {nextTick, onMounted, ref, watch} from "vue";
 import TabMan from "./components/main/TabMan.vue";
 import MenuBar from "./components/main/MenuBar.vue";
 import Preview from "./components/tools/media_preview/Preview.vue";
@@ -53,6 +53,19 @@ const pdfPageRanges = ref("");
 const savePath = ref("");
 const saveName = ref("");
 const saveExt = ref("mdz");
+// 另存为的保存编码（只这一次生效，不进设置库）。默认 UTF-8，和主进程
+// src/main/encodings.js 的 DEFAULT_FILE_ENCODING 同一个值；候选名单由主进程给（见 file-man store）。
+// md/mdz/txt 三种都吃这个值：mdz 只是容器，包内那份主 md 一样按这个编码写
+const DEFAULT_SAVE_FILE_ENCODING = "utf8";
+const saveEncoding = ref(DEFAULT_SAVE_FILE_ENCODING);
+
+// 弹窗里的文件名、路径留着上次的值方便改名再存，编码不留：
+// 上一次选错编码就会把整份文件按错的编码再写一遍，这里每次打开弹窗都回到默认的 UTF-8
+watch(() => ameLifecycleManStore.showSaveAs, (wantOpen) => {
+    if (wantOpen) {
+        saveEncoding.value = DEFAULT_SAVE_FILE_ENCODING;
+    }
+});
 const setPassword = ref("");
 const setPasswordAgain = ref("");
 
@@ -67,6 +80,8 @@ onMounted(async () => {
     // 故意不 await：系统权限面板可能长时间挂着，不能阻塞下面关窗确认监听的注册
     harmonyOSPermsStore.checkHarmonyPerms();
     await ameLifecycleManStore.getAppVersion();  // 获得版本号
+    // 取「文件打开字符集」的候选清单与数据库里固化的那一项（菜单栏「编辑」与另存为都用它）
+    await fileManStore.initFileEncodingAction();
 
     window.confirmPreload.onAskForClose(async () => {
         // 在这里获得关闭前窗口的大小和坐标
@@ -320,11 +335,17 @@ const exportTo = (type, exportFilePath, pdfOptions = null) => {
             return;
         }
         // 如果有多媒体文件，则执行媒体文件拷贝与导出文件写入逻辑
+        // 导出HTML用屏幕上选中的那一份预览区主题：和导出PDF一样，把主题CSS本体交给主进程
+        // （取的是 ~/.ame_conf/themes/viewer-theme.<名>.css，内置主题与自建主题同一来源）
+        const viewerThemeCss = await window.themesManPreload.getViewerTheme(
+            settingsManStore.userSettings.ame_viewer_theme
+        );
         let res = await window.exportPreload.setFinishedExportFiles(
             e.data[1],
             exportFilePath,
             `${exportFolderPath}/export.${fileNameWithoutExt}.media_dir`,
-            htmlContent
+            htmlContent,
+            viewerThemeCss
         );
         displayExporting.value = false;
         if (res.success) {
@@ -446,9 +467,9 @@ const vFocus = {
     <div class="save-as-dialog fonts pwd-form" id="pwd-form">
         <div style="display: flex; flex-direction: row; align-items: center; width: 100%;">
             <div style="width: calc(25px * var(--ui-font-scale)); height: calc(25px * var(--ui-font-scale)); margin-right: calc(6px * var(--ui-font-scale));">
-                <svg style="width: 100%; height: 100%;" t="1777183402322" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6683" width="200" height="200"><path d="M0 0h1024v1024H0z" fill="#FFFFFF" p-id="6684"></path><path d="M362.666667 896a234.666667 234.666667 0 0 1 0-469.333333h0.256a229.290667 229.290667 0 0 1 93.866666 20.053333l306.517334-306.346667a43.008 43.008 0 0 1 29.866666-12.373333H853.333333a42.666667 42.666667 0 0 1 42.666667 42.666667v106.666666a21.333333 21.333333 0 0 1-21.333333 21.333334h-79.786667a20.821333 20.821333 0 0 0-15.36 8.533333h-2.133333a32.213333 32.213333 0 0 0-9.386667 22.613333v75.093334a21.333333 21.333333 0 0 1-21.333333 21.333333h-75.946667a31.914667 31.914667 0 0 0-22.613333 9.386667l-11.050667 11.093333a32.085333 32.085333 0 0 0-9.386667 22.613333v30.72a43.008 43.008 0 0 1-12.373333 29.866667l-37.546667 37.504A234.666667 234.666667 0 0 1 362.666667 896z m-45.226667-274.773333a85.333333 85.333333 0 1 0 85.333333 85.333333 85.333333 85.333333 0 0 0-85.333333-85.333333z" p-id="6685" data-spm-anchor-id="a313x.search_index.0.i0.2d0b3a81DOzG8w" class="selected" fill="#42b883"></path></svg>
+                <svg style="width: 100%; height: 100%;" t="1777183402322" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6683" width="200" height="200"><path d="M362.666667 896a234.666667 234.666667 0 0 1 0-469.333333h0.256a229.290667 229.290667 0 0 1 93.866666 20.053333l306.517334-306.346667a43.008 43.008 0 0 1 29.866666-12.373333H853.333333a42.666667 42.666667 0 0 1 42.666667 42.666667v106.666666a21.333333 21.333333 0 0 1-21.333333 21.333334h-79.786667a20.821333 20.821333 0 0 0-15.36 8.533333h-2.133333a32.213333 32.213333 0 0 0-9.386667 22.613333v75.093334a21.333333 21.333333 0 0 1-21.333333 21.333333h-75.946667a31.914667 31.914667 0 0 0-22.613333 9.386667l-11.050667 11.093333a32.085333 32.085333 0 0 0-9.386667 22.613333v30.72a43.008 43.008 0 0 1-12.373333 29.866667l-37.546667 37.504A234.666667 234.666667 0 0 1 362.666667 896z m-45.226667-274.773333a85.333333 85.333333 0 1 0 85.333333 85.333333 85.333333 85.333333 0 0 0-85.333333-85.333333z" p-id="6685" data-spm-anchor-id="a313x.search_index.0.i0.2d0b3a81DOzG8w" class="selected" fill="#42b883"></path></svg>
             </div>
-            <div id="pwd-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em"></div>
+            <div id="pwd-title" class="window-title fonts" style="color: var(--main-color); font-size: 1.4em"></div>
         </div>
         <div style="height: calc(15px * var(--ui-font-scale));"></div>
         <div style="display: flex; flex-direction: column; width: 100%;">
@@ -526,7 +547,7 @@ const vFocus = {
                         </div>
                         <div style="width: calc(20px * var(--ui-font-scale));"></div>
                         <div id="circle-loading-title" class="window-title fonts"
-                             style="color: #555555; font-size: 1em;">{{ ameLifecycleManStore.loadingContent }}
+                             style="color: var(--ui-text-strong-color); font-size: 1em;">{{ ameLifecycleManStore.loadingContent }}
                         </div>
                     </div>
                 </div>
@@ -560,7 +581,6 @@ const vFocus = {
                             <svg v-else-if="ameLifecycleManStore.tLevel === 'info'" style="width: calc(26px * var(--ui-font-scale)); height: calc(26px * var(--ui-font-scale));"
                                  t="1775536482406" class="icon" viewBox="0 0 1024 1024" version="1.1"
                                  xmlns="http://www.w3.org/2000/svg" p-id="4788" width="200" height="200">
-                                <path d="M0 0h1024v1024H0z" fill="#FFFFFF" p-id="4789"></path>
                                 <path
                                     d="M512 938.666667a426.666667 426.666667 0 1 1 426.666667-426.666667 427.136 427.136 0 0 1-426.666667 426.666667z m-21.333333-426.666667a21.333333 21.333333 0 0 0-21.333334 21.333333v128a21.333333 21.333333 0 0 0 21.333334 21.333334h42.666666a21.333333 21.333333 0 0 0 21.333334-21.333334v-128a21.333333 21.333333 0 0 0-21.333334-21.333333z m0-170.666667a21.333333 21.333333 0 0 0-21.333334 21.333334v42.666666a21.333333 21.333333 0 0 0 21.333334 21.333334h42.666666a21.333333 21.333333 0 0 0 21.333334-21.333334v-42.666666a21.333333 21.333333 0 0 0-21.333334-21.333334z"
                                     p-id="4790" data-spm-anchor-id="a313x.search_index.0.i0.753e3a81ekgc9d"
@@ -569,7 +589,7 @@ const vFocus = {
                         </div>
                         <div style="width: calc(20px * var(--ui-font-scale));"></div>
                         <div id="circle-loading-title" class="window-title fonts"
-                             style="color: #555555; font-size: 1em;">{{ ameLifecycleManStore.tipContent }}
+                             style="color: var(--ui-text-strong-color); font-size: 1em;">{{ ameLifecycleManStore.tipContent }}
                         </div>
                     </div>
                 </div>
@@ -590,14 +610,14 @@ const vFocus = {
                             class="selected"></path>
                     </svg>
                 </div>
-                <div id="donate-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                <div id="donate-title" class="window-title fonts" style="color: var(--main-color); font-size: 1.4em">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmCloseTab.title }}
                 </div>
             </div>
 
             <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
-            <div style="font-weight: bold; color: #555555;">
+            <div style="font-weight: bold; color: var(--ui-text-strong-color);">
                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmCloseTab.content }}
             </div>
 
@@ -637,14 +657,14 @@ const vFocus = {
                             class="selected"></path>
                     </svg>
                 </div>
-                <div id="donate-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                <div id="donate-title" class="window-title fonts" style="color: var(--main-color); font-size: 1.4em">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmQuit.title }}
                 </div>
             </div>
 
             <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
-            <div style="font-weight: bold; color: #555555;">
+            <div style="font-weight: bold; color: var(--ui-text-strong-color);">
                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.confirm.confirmQuit.content }}
             </div>
 
@@ -684,7 +704,7 @@ const vFocus = {
                             fill="#42b883"></path>
                     </svg>
                 </div>
-                <div id="donate-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                <div id="donate-title" class="window-title fonts" style="color: var(--main-color); font-size: 1.4em">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.title }}
                 </div>
             </div>
@@ -730,8 +750,24 @@ const vFocus = {
 
                 <div style="height: calc(15px * var(--ui-font-scale));"></div>
 
+                <!--保存编码：md、txt、mdz 都问。mdz 包内那份主 md 也按这里选的编码存，
+                    之后打开这个 mdz 走的是「编辑→文件打开字符集」，和 md/txt 同一套规则-->
+                <div style="display: flex; flex-direction: row; align-items: center; width: 100%; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
+                    <div class="fonts save-as-encoding-label">
+                        {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.saveEncodingLabel }}
+                    </div>
+                    <div style="width: calc(15px * var(--ui-font-scale));"></div>
+                    <select class="save-as-input save-as-encoding-select" v-model="saveEncoding">
+                        <option v-for="encoding in fileManStore.fileEncodingCandidates"
+                                :key="encoding.id" :value="encoding.id">
+                            {{ encoding.label }}
+                        </option>
+                    </select>
+                </div>
+
                 <Transition>
                     <div style="display: flex; flex-direction: column; width: 100%;" v-if="saveExt === 'mdz'">
+                        <div style="height: calc(15px * var(--ui-font-scale));"></div>
                         <div class="wrapper-info fonts-info info-border info-bg">
                             <div id="info-donate-explain" style="margin-left: calc(5px * var(--ui-font-scale));">
                                 {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.attention }}
@@ -766,7 +802,8 @@ const vFocus = {
                     <div class="confirm-dialog-confirm-button fonts" style="width: calc(60px * var(--ui-font-scale));"
                          @click="fileManStore.saveAsError = ''; fileManStore.directSaveAction(
                          [saveName, saveExt, savePath,
-                         saveExt === 'mdz' ? setPassword : '', saveExt === 'mdz' ? setPasswordAgain : '']);">
+                         saveExt === 'mdz' ? setPassword : '', saveExt === 'mdz' ? setPasswordAgain : '',
+                         saveEncoding]);">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.saveAs.confirmButton }}
                     </div>
                 </div>
@@ -941,7 +978,7 @@ const vFocus = {
                             p-id="4629" fill="#42b883"></path>
                     </svg>
                 </div>
-                <div id="donate-title" class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                <div id="donate-title" class="window-title fonts" style="color: var(--main-color); font-size: 1.4em">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.donate.title }}
                 </div>
             </div>
@@ -1088,7 +1125,7 @@ const vFocus = {
                               fill="#FFFFFF"></path>
                     </svg>
                 </div>
-                <div class="window-title fonts" style="color: #42b983; font-size: 1.4em">
+                <div class="window-title fonts" style="color: var(--main-color); font-size: 1.4em">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.title }}
                 </div>
             </div>
@@ -1155,7 +1192,7 @@ const vFocus = {
     height: calc(20px * var(--ui-font-scale));
     margin-right: calc(10px * var(--ui-font-scale));
     border-radius: 50%;
-    background-color: #42b883;
+    background-color: var(--main-color);
     color: white;
     font-size: calc(12px * var(--ui-font-scale));
     font-weight: bold;
@@ -1164,7 +1201,7 @@ const vFocus = {
 }
 
 .harmony-perms-text {
-    color: #555555;
+    color: var(--ui-text-strong-color);
     font-weight: bold;
     word-break: break-word;
 }

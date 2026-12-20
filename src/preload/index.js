@@ -30,7 +30,13 @@ const api = {
         makeMdMediaDirectory: (purePath, pureFileName) => ipcRenderer.invoke('make-md-media-directory', purePath, pureFileName),
         copyMdzMediaFiles: (filePathArray) => ipcRenderer.invoke('copy-mdz-media-files', filePathArray),
         defaultOpenFile: (callback) => ipcRenderer.on('default-open-file', (event, value) => callback(value)),
-        saveFileContent: (purePath, pureFileName, content, ext) => ipcRenderer.invoke('save-file-content', purePath, pureFileName, content, ext),
+        // fileEncoding：这次写入用的字符集编码。「保存」传这个文件打开时的编码，
+        // 「另存为」传弹窗里选的编码；不传主进程按 UTF-8 落盘
+        saveFileContent: (purePath, pureFileName, content, ext, fileEncoding) => ipcRenderer.invoke('save-file-content', purePath, pureFileName, content, ext, fileEncoding),
+        // 字符集编码：候选清单（iconv-lite 支持的全部编码）、当前固化的打开编码、勾选后写库
+        getFileEncodingCandidates: () => ipcRenderer.invoke('get-file-encoding-candidates'),
+        getFileOpenEncoding: () => ipcRenderer.invoke('get-file-open-encoding'),
+        setFileOpenEncoding: (encoding) => ipcRenderer.invoke('set-file-open-encoding', encoding),
         compressToMdz: (purePath, pureFileName, password, backupOldMdz) => ipcRenderer.invoke('compress-to-mdz', purePath, pureFileName, password, backupOldMdz),
         getMdzMediaList: (mediaHomePath) => ipcRenderer.invoke('get-media-list-in-mdz', mediaHomePath),
         getFileBuffer: (filePath, isXlsx = false) => ipcRenderer.invoke('get-file-buffer', filePath, isXlsx),
@@ -42,8 +48,10 @@ const api = {
     },
     'exportPreload': {
         getExportNameAndFolder: (type, title, failed) => ipcRenderer.invoke('get-export-name-and-folder', type, title, failed),
-        setFinishedExportFiles: (copyPasteMediaPathArray, exportHtmlFullPath, exportHtmlMediaFolderPath, exportHtmlContent) => {
-            return ipcRenderer.invoke('set-finished-export-files', copyPasteMediaPathArray, exportHtmlFullPath, exportHtmlMediaFolderPath, exportHtmlContent);
+        // viewerThemeCss：当前预览区主题的CSS本体（和 exportToPdf 的 themeCss 同一来源），
+        // 让导出的HTML和屏幕上、PDF里是同一套观感；内置主题与用户自建主题都能带上
+        setFinishedExportFiles: (copyPasteMediaPathArray, exportHtmlFullPath, exportHtmlMediaFolderPath, exportHtmlContent, viewerThemeCss) => {
+            return ipcRenderer.invoke('set-finished-export-files', copyPasteMediaPathArray, exportHtmlFullPath, exportHtmlMediaFolderPath, exportHtmlContent, viewerThemeCss);
         },
         // 导出PDF：正文必须先在渲染进程净化过，这里只是把已经净化好的HTML交给主进程去印
         exportToPdf: (htmlContent, pdfOptions, exportPdfFullPath, themeCss) => {
@@ -70,6 +78,14 @@ const api = {
     },
     'themesManPreload': {
         getViewerTheme: (themeName) => ipcRenderer.invoke('get-viewer-theme', themeName),
+        getViewerThemePreview: (themeName) => ipcRenderer.invoke('get-viewer-theme-preview', themeName),
+        // 以下四个通道给「主题编辑器」工具页用。readViewerThemeCss 是严格读取
+        // （读不到就报失败，不像 getViewerTheme 那样落回 default），
+        // 自定义主题的枚举/存盘/删除都只认 viewer-theme.<名字>.css 这一种文件
+        readViewerThemeCss: (themeName) => ipcRenderer.invoke('read-viewer-theme-css', themeName),
+        getAllCustomViewerThemeName: () => ipcRenderer.invoke('get-all-custom-viewer-theme-name'),
+        saveViewerTheme: (themeName, themeCss) => ipcRenderer.invoke('save-viewer-theme', themeName, themeCss),
+        deleteViewerTheme: (themeName) => ipcRenderer.invoke('delete-viewer-theme', themeName),
     },
     'appVersionPreload': {
         getAppVersion: () => ipcRenderer.invoke('get-app-version'),

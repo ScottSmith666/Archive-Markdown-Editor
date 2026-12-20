@@ -109,7 +109,7 @@
     min-width: calc(120px * var(--ui-font-scale));
     height: calc(35px * var(--ui-font-scale));
     border-radius: 10px;
-    background-color: #42b883;
+    background-color: var(--main-color);
     color: white;
     text-align: center;
     line-height: calc(35px * var(--ui-font-scale));

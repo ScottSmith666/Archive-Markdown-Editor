@@ -143,8 +143,8 @@ onMounted(() => {
                         fill="#cccccc" p-id="4750" data-spm-anchor-id="a313x.search_index.0.i0.b2d83a81QSBJB7"
                         class="selected"></path>
                 </svg>
-                <div style="color: #cccccc; font-weight: bold;">{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.notDirectPreview[0] }}</div>
-                <div style="color: #cccccc; font-weight: bold;">{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.notDirectPreview[1] }}<span @click="previewAsText"
+                <div style="color: var(--ui-text-placeholder-color); font-weight: bold;">{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.notDirectPreview[0] }}</div>
+                <div style="color: var(--ui-text-placeholder-color); font-weight: bold;">{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.notDirectPreview[1] }}<span @click="previewAsText"
                      style="color: var(--main-color); cursor: pointer;"><u>{{ i18nStore.langPackage[settingsManStore.lang].toolsPage.preview.notDirectPreview[2] }}</u></span>
                 </div>
             </div>

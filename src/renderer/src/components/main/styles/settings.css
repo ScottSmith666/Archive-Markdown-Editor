@@ -135,6 +135,11 @@
     outline: none; /* 去掉点击时的蓝色外框 */
     transition: all 0.3s ease; /* 过渡动画 */
     font-size: calc(14px * var(--ui-font-scale));
+    /* 设置项里的输入框与下拉框原来吃浏览器默认的白底黑字，界面底色换成夜灰后会变成一块白斑。
+       这里显式取界面配色；描边保持原样（这一族输入框本来就是 border: none 的无边框样式，
+       不像 .save-as-input 那样有 #ccc 描边，不能在这里凭空加一圈） */
+    background-color: var(--ui-blank-color);
+    color: var(--ui-text-color);
 }
 
 /* 焦点状态：变蓝色边框并加点发光阴影 */
@@ -146,4 +151,174 @@
 /* 占位符颜色 */
 .input::placeholder {
     color: #aaa;
+}
+
+/* ------------------------------------------------------「外观→主题色」这一条设置项
+   一行里排三样东西：预设色下拉、选到「自定义」时才出现的井号+颜色码输入框、当前生效颜色的色块。
+   尺寸全部按 --ui-font-scale 走，与其它设置项同口径；描边与圆角不乘倍数（乘了会改设计风格） */
+.theme-color-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    /* 窄窗口或倍数调大时整行换到第二行，不把色块和输入框顶出设置面板 */
+    flex-wrap: wrap;
+    gap: calc(8px * var(--ui-font-scale));
+}
+
+.theme-color-select {
+    flex: 1 1 auto;
+    min-width: calc(150px * var(--ui-font-scale));
+}
+
+/* 井号是画在框前的固定前缀，所以整块要做成一个输入框的样子：
+   底色由这层承担，里面的 input 透明，看起来就是一枚「#｜______」控件 */
+.theme-color-custom {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--ui-blank-color);
+    border-radius: 5px;
+    padding-left: calc(7px * var(--ui-font-scale));
+}
+
+.theme-color-sharp {
+    font-size: calc(14px * var(--ui-font-scale));
+    color: #6a737d;
+}
+
+.theme-color-hex {
+    /* 宽度按六位十六进制加余量给，多给的那点是为了容忍用户把 "#ff8800" 连着井号粘进来，
+       失焦时会被清成 "ff8800" */
+    width: calc(80px * var(--ui-font-scale));
+    min-width: calc(60px * var(--ui-font-scale));
+    background-color: transparent;
+}
+
+.theme-color-swatch {
+    flex: none;
+    width: calc(28px * var(--ui-font-scale));
+    height: calc(28px * var(--ui-font-scale));
+    border-radius: 5px;
+    border: 1px solid var(--ui-blank-border-color);
+}
+
+/* ------------------------------------------------------「主题→预览区主题设置」这一条
+   左边是主题下拉，右边是选中主题的示例预览。窄窗口或字体倍数调大时整行换行，
+   预览落到下拉框下面，不会被顶出设置面板。尺寸一律乘 --ui-font-scale，与其它设置项同口径；
+   描边与圆角不乘倍数（乘了会改设计风格） */
+.viewer-theme-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: calc(10px * var(--ui-font-scale));
+}
+
+.viewer-theme-select {
+    flex: 0 1 auto;
+    min-width: calc(150px * var(--ui-font-scale));
+    max-width: calc(260px * var(--ui-font-scale));
+}
+
+.viewer-theme-preview {
+    flex: 1 1 calc(320px * var(--ui-font-scale));
+    min-width: calc(240px * var(--ui-font-scale));
+    max-width: calc(680px * var(--ui-font-scale));
+    box-sizing: border-box;
+    border: 1px solid rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.35);
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: #ffffff;
+}
+
+.viewer-theme-preview-caption {
+    padding: calc(4px * var(--ui-font-scale)) calc(8px * var(--ui-font-scale));
+    font-size: calc(12px * var(--ui-font-scale));
+    color: #7a8794;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.12);
+}
+
+/* 「自定义预览区主题」这枚按钮单独占一行，排在「下拉 + 示例预览」那一行下面，
+   不去挤预览框的宽度。按钮本体用全局的 .confirm-dialog-confirm-button（自动跟着主题色），
+   宽度随文案自己长，左右各留内边距，窄窗口跟着换行，不会溢出设置面板 */
+.viewer-theme-custom {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: calc(8px * var(--ui-font-scale));
+}
+
+/* 全局那枚实心按钮只有 min-width、没有左右内边距，中文八个字（简繁）和整串英文都会直接顶到
+   按钮两边边缘。只在本条上补左右留白，不动全局类——它还被确认弹窗、文件属性弹窗等复用 */
+.viewer-theme-custom .confirm-dialog-confirm-button {
+    padding-left: calc(16px * var(--ui-font-scale));
+    padding-right: calc(16px * var(--ui-font-scale));
+}
+
+/* 预览文档自己带底色（--viewer-pane-bg），这里只给尺寸；暗色主题看不出白边 */
+.viewer-theme-preview-frame {
+    display: block;
+    width: 100%;
+    height: calc(340px * var(--ui-font-scale));
+    border: none;
+    background-color: #ffffff;
+}
+
+/* ------------------------------------------------------「主题→编辑区主题设置」这一条
+   布局与上面预览区那栏对齐：左边主题下拉，右边示例预览（框里是一枚只读的Monaco实例），
+   预览框顶栏右侧再挂一枚示例语言下拉。窄窗口或字体倍数调大时整行换行，预览落到下拉框下面。
+   尺寸一律乘 --ui-font-scale，与其它设置项同口径；描边与圆角不乘倍数（乘了会改设计风格） */
+.editor-theme-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: calc(10px * var(--ui-font-scale));
+}
+
+.editor-theme-select {
+    flex: 0 1 auto;
+    min-width: calc(150px * var(--ui-font-scale));
+    max-width: calc(260px * var(--ui-font-scale));
+}
+
+.editor-theme-preview {
+    flex: 1 1 calc(320px * var(--ui-font-scale));
+    min-width: calc(240px * var(--ui-font-scale));
+    max-width: calc(680px * var(--ui-font-scale));
+    box-sizing: border-box;
+    border: 1px solid rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.35);
+    border-radius: 8px;
+    overflow: hidden;
+    /* 暗色主题下 monaco 自己会盖掉这层白底，留着只是为了实例创建完成前不闪一下 */
+    background-color: #ffffff;
+}
+
+.editor-theme-preview-caption {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    /* 窄到放不下「说明 + 语言下拉」时说明先换行，下拉保持完整 */
+    flex-wrap: wrap;
+    gap: calc(6px * var(--ui-font-scale));
+    padding: calc(4px * var(--ui-font-scale)) calc(8px * var(--ui-font-scale));
+    font-size: calc(12px * var(--ui-font-scale));
+    color: #7a8794;
+    background-color: rgba(var(--main-color-R), var(--main-color-G), var(--main-color-B), 0.12);
+}
+
+/* 语言名最长的是 JavaScript，按它给宽；再窄靠上面那条 flex-wrap 兜底，max-width 保证不顶破框 */
+.editor-theme-sample-select {
+    width: calc(118px * var(--ui-font-scale));
+    max-width: 100%;
+    font-size: calc(12px * var(--ui-font-scale));
+}
+
+/* monaco 的内部DOM是JS现建的，scoped样式管不到它，这里只负责给它一个确定高度：
+   monaco 建实例时要按容器尺寸算布局，高度给 0 就会渲染成一条缝 */
+.editor-theme-preview-host {
+    display: block;
+    width: 100%;
+    height: calc(340px * var(--ui-font-scale));
 }

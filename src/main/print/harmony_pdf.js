@@ -166,6 +166,41 @@ const imageBoxPointsOf = (layout) => {
     };
 };
 
+/*
+ * 取打印页 body 真正画出来的底色，用来填PDF页边距那一条。
+ *
+ * 抓回来的位图本身就是“纸张减去页边距”的可印区，底色已经是主题的 --viewer-pane-bg，
+ * 但位图外面那一圈边距带是PDF自己的白纸——暗色主题就成了「深底正文飘在白边上」。
+ * 这里不解析主题CSS，直接问渲染结果：主题没写底色时算出来就是白的，返回 null 不画矩形，
+ * 浅色主题的PDF于是和以前逐字节一致。只认 rgb()/rgba() 与 #rrggbb 两种形状。
+ */
+const readPageBackgroundColor = async (contents) => {
+    const raw = await contents.executeJavaScript(
+        "(function () { try { return String(getComputedStyle(document.body).backgroundColor); }"
+        + " catch (e) { return \"\"; } })()"
+    );
+    const text = String(raw).trim();
+    let channels = null;
+    const rgb = text.match(/^rgba?\(([^)]+)\)$/i);
+    if (rgb) {
+        const parts = rgb[1].split(",").map((part) => Number(part.trim()));
+        const alpha = parts.length >= 4 ? parts[3] : 1;
+        if (parts.length >= 3 && parts.slice(0, 3).every(Number.isFinite)
+            && Number.isFinite(alpha) && alpha > 0) {
+            // rgba 的底色要按压在白纸上算，全透明的边距带本来就该是白的
+            channels = parts.slice(0, 3).map((value) => value * alpha + 255 * (1 - alpha));
+        }
+    }
+    const hex = text.match(/^#([0-9a-fA-F]{6})$/);
+    if (hex) {
+        channels = [0, 2, 4].map((offset) => parseInt(hex[1].slice(offset, offset + 2), 16));
+    }
+    if (channels === null) {
+        return null;
+    }
+    return channels.every((value) => value >= 250) ? null : channels.map((value) => value / 255);
+};
+
 // 像素预算内的抓图倍率候选（从大到小）。极端情况下（超大纸张 + 超高DPR）
 // 三个候选都超预算，那就退回最低倍率，靠下面的实测回读决定是否真能用
 const zoomCandidates = (contentWidthCss, devicePixelRatio) => {
@@ -472,6 +507,8 @@ const runHarmonyExport = async (htmlContent, rawOptions, exportPdfFullPath, them
         await contents.executeJavaScript(
             `window.__AME_PRINT_SET_TITLE__(${JSON.stringify(docTitle)})`
         );
+        // 页边距带的底色要在主题落地之后取：抓图带的是主题底色，缺的是位图外面那一圈边距带
+        const pageBackgroundColor = await readPageBackgroundColor(contents);
 
         // 字号倍数要在排版计划之前落地：分页量的是“已经放大”的文档坐标，
         // 顺序反了就会拿放大前的位置去抓放大后的画面
@@ -518,6 +555,8 @@ const runHarmonyExport = async (htmlContent, rawOptions, exportPdfFullPath, them
             pageWidthInches: layout.pageWidthInches,
             pageHeightInches: layout.pageHeightInches,
             imageBoxPoints: imageBoxPointsOf(layout),
+            // 页边距那一条按主题底色来填（null = 白纸，不画矩形）
+            pageBackgroundColor,
             title: docTitle,
         });
         if (!pdfBuffer || pdfBuffer.length < 1024 || pdfBuffer.subarray(0, 5).toString("latin1") !== "%PDF-") {
