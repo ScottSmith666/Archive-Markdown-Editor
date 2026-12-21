@@ -46,3 +46,11 @@ try {
 try {
     fs.rmSync(path.join(__dirname, "..", "libs", "third_party", "bit7z", "lib"), { recursive: true, force: true });
 } catch (err) {}
+
+try {
+    fs.rmSync(path.join(__dirname, "..", "node_modules", "better-sqlite3", "build"), { recursive: true, force: true });
+} catch (err) {}
+
+try {
+    fs.rmSync(path.join(__dirname, "..", "node_modules", "better-sqlite3", "prebuilds"), { recursive: true, force: true });
+} catch (err) {}

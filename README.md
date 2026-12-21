@@ -3,9 +3,9 @@
 ## I. Installation
 
 1. Method 1: You can download the installation package corresponding to your system from GitHub Release or the official website and install it.
-2. Method 2: Git clone this repo, then run `npm install`, and last run `node ./utils/compile.mjs`.
+2. Method 2: Git clone this repo, then run `npm install`, and last run `node ./utils/clear.mjs && node ./utils/compile.mjs`.
 
-> The `node ./utils/compile.mjs` installation method just cover macOS arm64 and Linux x64.
+> The `node ./utils/clear.mjs && node ./utils/compile.mjs` installation method just cover macOS arm64、Linux arm64 and Linux x64.
 > 
 > If you are using another OS, please refer to utils/compile.mjs to compile it yourself.
 
@@ -313,7 +313,7 @@ AME reads and writes UTF-8 by default, but you can pick another encoding. The ca
 
 | Item | What you can pick | Preview |
 |:---|:---|:---|
-| `Theme > Viewer Theme` | 13 built-in viewer styles: `default`, `vue`, `lapis`, `notion`, `gitbook`, `mist`, `purple`, `solarized`, `dracula`, `one-dark`, `nord`, `latex`, `devtech` - plus any custom theme you made | A real typeset sample document (headings, paragraphs, code blocks, tables, alert boxes). Hover the headings, paragraphs and tables to see their animations |
+| `Theme > Viewer Theme` | 15 built-in viewer styles: `default`, `vue`, `lapis`, `notion`, `gitbook`, `mist`, `purple`, `solarized`, `dracula`, `one-dark`, `nord`, `latex`, `devtech`, `aemeath`, `aemeath-dark` - plus any custom theme you made | A real typeset sample document (headings, paragraphs, code blocks, tables, alert boxes). Hover the headings, paragraphs and tables to see their animations |
 | `Theme > Editor Theme` | 11 Monaco palettes: `vs`, `atom-light`, `github-light`, `material-light`, `vs-dark`, `darcula`, `material-dark`, `atom-dark`, `github-dark`, `one-dark-pro`, `monokai-pro` | A real Monaco editor, with 18 switchable sample languages (Markdown, HTML, CSS, JavaScript, TypeScript, Python, Java, C, C++, C#, Go, Rust, PHP, Ruby, XML, YAML, SQL, Shell). Font size, line numbers and word wrap from the `Editor` section apply to the preview as well |
 
 > [!note]
@@ -330,7 +330,7 @@ AME reads and writes UTF-8 by default, but you can pick another encoding. The ca
 |:---|:---|
 | Left half | A Monaco CSS editor. The first time you open it, it is prefilled with the CSS of the built-in `vue` theme, which is easier to edit than a blank page |
 | **Theme Name** | Letters, digits and `. _ -` only, must start with a letter or digit, 64 characters at most. A name already used by a built-in theme is refused with "This name is taken by a built-in theme, please pick another" |
-| `Manage` | The dropdown lists only the custom themes you have saved (the 13 built-ins are not listed). Picking one loads its CSS into the left half so you can keep editing; every entry carries a **Delete** button that first asks "Delete it?", then removes the CSS file from `.ame_conf/themes` before dropping the entry |
+| `Manage` | The dropdown lists only the custom themes you have saved (the 15 built-ins are not listed). Picking one loads its CSS into the left half so you can keep editing; every entry carries a **Delete** button that first asks "Delete it?", then removes the CSS file from `.ame_conf/themes` before dropping the entry |
 | `Save` | Writes `~/.ame_conf/themes/viewer-theme.<name>.css` (on HarmonyOS, inside `.ame_conf/themes` under appData). Go back to `Theme > Viewer Theme` and the new name is in the dropdown |
 | Warning at the top | "Save your custom theme in time. Unsaved changes are lost once this page is closed or AME quits!" - what you type lives in the tab until you save it |
 

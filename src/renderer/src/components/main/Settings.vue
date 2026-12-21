@@ -249,6 +249,7 @@ const ame_viewer_theme = computed({
 const builtinViewerThemeOptions = [
     "default", "vue", "lapis", "notion", "gitbook", "mist", "purple",
     "solarized", "dracula", "one-dark", "nord", "latex", "devtech",
+    "aemeath", "aemeath-dark",
 ];
 
 /* 用户在「主题编辑器」里存下来的自定义主题名（内置那批由主进程滤掉，不会重复出现）。

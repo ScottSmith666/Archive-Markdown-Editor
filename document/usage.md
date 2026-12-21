@@ -295,7 +295,7 @@ AME默认按UTF-8读写文件，也可以换成你要的编码。候选清单来
 
 | 项目 | 可选内容 | 示例预览 |
 |:---|:---|:---|
-| `预览区主题设置` | 13套内置渲染区排版样式：`default`、`vue`、`lapis`、`notion`、`gitbook`、`mist`、`purple`、`solarized`、`dracula`、`one-dark`、`nord`、`latex`、`devtech`，再加上你自己做的主题 | 右边是一份真实排版的样例文档（标题、段落、代码块、表格、提示块），把鼠标移到标题、段落与表格上能看到各自的动效 |
+| `预览区主题设置` | 15套内置渲染区排版样式：`default`、`vue`、`lapis`、`notion`、`gitbook`、`mist`、`purple`、`solarized`、`dracula`、`one-dark`、`nord`、`latex`、`devtech`、`aemeath`、`aemeath-dark`，再加上你自己做的主题 | 右边是一份真实排版的样例文档（标题、段落、代码块、表格、提示块），把鼠标移到标题、段落与表格上能看到各自的动效 |
 | `编辑区主题设置` | 11套Monaco配色：`vs`、`atom-light`、`github-light`、`material-light`、`vs-dark`、`darcula`、`material-dark`、`atom-dark`、`github-dark`、`one-dark-pro`、`monokai-pro` | 右边是真实的Monaco编辑器，可切换18种示例语言（Markdown、HTML、CSS、JavaScript、TypeScript、Python、Java、C、C++、C#、Go、Rust、PHP、Ruby、XML、YAML、SQL、Shell）；「编辑器」栏目里的字号、行号、自动换行等设置在示例里同样实时生效 |
 
 > [!note]
@@ -312,7 +312,7 @@ AME默认按UTF-8读写文件，也可以换成你要的编码。候选清单来
 |:---|:---|
 | 左半边 | Monaco的CSS编辑器。第一次打开时先拿内置`vue`主题的CSS填好当样板，改比从空白写起省事 |
 | **主题名称** | 只能用字母、数字与`. _ -`，且要以字母或数字开头，不超过64个字符；与内置主题撞名会提示「主题名称与内置主题撞名，请换一个名字」 |
-| **管理** | 下拉里只列你存过的自定义主题（内置那13套不出现）。点一个名字就把它的CSS载进左半边接着改；每项右侧带**删除**，点了先问「确认删除？」，确认后先删掉`.ame_conf/themes`里的那份CSS文件，再把这一项从下拉里摘掉 |
+| **管理** | 下拉里只列你存过的自定义主题（内置那15套不出现）。点一个名字就把它的CSS载进左半边接着改；每项右侧带**删除**，点了先问「确认删除？」，确认后先删掉`.ame_conf/themes`里的那份CSS文件，再把这一项从下拉里摘掉 |
 | **保存** | 按主题名称写成`~/.ame_conf/themes/viewer-theme.<名称>.css`（HarmonyOS写在appData下的`.ame_conf/themes`）。存好之后再进`主题 > 预览区主题设置`，下拉里就多了它 |
 | 顶部警告 | 「请及时保存自定义主题样式，如未保存就关闭本页面或退出程序，更改将丢失！」——写下的东西只活在标签页里，不落盘 |
 
