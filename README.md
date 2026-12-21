@@ -6,7 +6,7 @@
 2. Method 2: Git clone this repo, then run `npm install`, and last run `node ./utils/clear.mjs && node ./utils/compile.mjs`.
 3. Method 3: Run `./docker-use` (just for Linux).
 
-> The `node ./utils/clear.mjs && node ./utils/compile.mjs` installation method just cover macOS arm64、Linux arm64 and Linux x64.
+> The `node ./utils/clear.mjs && node ./utils/compile.mjs` installation method just cover macOS arm64, Linux arm64, Linux x64 and Windows x64.
 > 
 > On Linux, compiling better-sqlite3 needs g++-10.
 > 
