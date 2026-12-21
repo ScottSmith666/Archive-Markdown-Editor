@@ -19,11 +19,6 @@
 10. 新增了自定义渲染区主题的主题编辑器功能。
 11. 新增了aemeath与aemeath-dark两套内置渲染区主题的功能。
 
-计划新增功能：
-1. 支持暗夜模式。
-2. 支持导出.mdz时可选择将网络图片离线化打包
-...
-
 繁體中文
 
 1.2.8
@@ -45,11 +40,6 @@
 10. 新增了自訂渲染區主題的主題編輯器功能。
 11. 新增了aemeath與aemeath-dark兩套內建渲染區主題的功能。
 
-計劃新增功能：
-1. 支援暗夜模式。
-2. 支援匯出.mdz時可選擇將網路圖片離線化打包
-...
-
 English
 
 1.2.8
@@ -70,8 +60,3 @@ Added:
 9. Added switchable editor and viewer themes.
 10. Added a Theme Editor for custom viewer themes.
 11. Added the aemeath and aemeath-dark built-in viewer themes.
-
-Planned:
-1. Support dark mode.
-2. Support optionally packing network images offline when exporting .mdz
-...
