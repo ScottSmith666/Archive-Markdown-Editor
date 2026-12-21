@@ -5,6 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 接收代理（wget 会读这两个环境变量）
 ARG HTTP_PROXY
 ARG HTTPS_PROXY
+ARG NO_PROXY
 
 # 更新软件源并安装构建所用工具
 RUN echo "Acquire::http::Proxy \"${HTTP_PROXY}\";" > /etc/apt/apt.conf.d/95proxy && \
@@ -12,8 +13,13 @@ RUN echo "Acquire::http::Proxy \"${HTTP_PROXY}\";" > /etc/apt/apt.conf.d/95proxy
     apt-get update && apt-get install -y --no-install-recommends \
       wget xz-utils ca-certificates vim curl build-essential cmake \
       python3 python3-dev python3-pip python3-setuptools python3-distutils \
+      g++-10 \
     && rm -f /etc/apt/apt.conf.d/95proxy \
     && rm -rf /var/lib/apt/lists/*
+
+# 将默认的 g++ 和 gcc 指向 10 版本
+RUN update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-10 100 \
+  && update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-10 100
 
 ARG NODE_VERSION=22.23.5
 
@@ -35,13 +41,13 @@ WORKDIR /app
 COPY . .
 
 # 4. 安装依赖并构建
-RUN set -eux; \
+ENV HTTP_PROXY=$HTTP_PROXY \
+    HTTPS_PROXY=$HTTPS_PROXY \
+    NO_PROXY=$NO_PROXY \
     ELECTRON_GET_USE_PROXY=true \
-    HTTP_PROXY=${HTTP_PROXY} \
-    HTTPS_PROXY=${HTTPS_PROXY} \
-    NO_PROXY=${NO_PROXY} \
     PYTHON=/usr/bin/python3
 
+RUN cat /etc/hosts
 RUN npm install
 RUN node ./utils/clear.mjs
 RUN node ./utils/compile.mjs

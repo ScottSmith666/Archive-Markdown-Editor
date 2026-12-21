@@ -184,5 +184,4 @@ appImage:
   executableArgs:
     - '--no-sandbox'
 npmRebuild: false
-publish:
-  provider: github
+publish: null

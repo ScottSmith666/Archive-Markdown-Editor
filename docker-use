@@ -8,8 +8,9 @@ docker build \
   -t glibc231-image .
 
 docker run -it --name glibc231-env \
-  --env HTTP_PROXY="http://host.docker.internal:7890" \
-  --env HTTPS_PROXY="http://host.docker.internal:7890" \
+  --add-host=host.docker.internal:host-gateway \
+  --env HTTP_PROXY="http://host.docker.internal:7897" \
+  --env HTTPS_PROXY="http://host.docker.internal:7897" \
   --env NO_PROXY="localhost,127.0.0.1" \
   -v $(pwd):/glibc231-dir \
   glibc231-image bash

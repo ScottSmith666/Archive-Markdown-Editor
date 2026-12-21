@@ -85,8 +85,8 @@ if (process.platform === "win32") {
 // 拷贝完成后，回到项目根目录
 let backToProjectRootDir = `cd ${path.join(__dirname, "..")}`;
 
-// 手动编译better-sqlite
-let reachToBetterSqlite = `cd node_modules/better-sqlite3 && node-gyp rebuild && mkdir prebuilds && mv build/Release/better_sqlite3.node prebuilds/${process.platform}-${process.arch}.node`;
+// 手动编译better-sqlite（需要g++-10）
+let reachToBetterSqlite = `cd node_modules/better-sqlite3 && npx node-gyp rebuild && mkdir prebuilds && mv build/Release/better_sqlite3.node prebuilds/${process.platform}-${process.arch}.node`;
 
 // 然后执行最终的打包和安装工作
 let finishPackage;
