@@ -198,6 +198,8 @@ export const useI18nStore = defineStore('i18n',  {
                                 '获取Desktop目录读写权限',
                             ],
                             "confirmButton": '获取必需权限',
+                            "settingsButton": '打开系统设置',
+                            "settingsTip": 'HarmonyOS的系统授权弹窗只会弹出一次：若之前选择了拒绝，请点下方按钮打开系统设置，在“设置 → 隐私和安全”中手动允许后重试。',
                         },
                         "confirm": {
                             "confirmCloseTab": {
@@ -647,6 +649,8 @@ export const useI18nStore = defineStore('i18n',  {
                                 '取得Desktop目錄讀寫權限',
                             ],
                             "confirmButton": '取得必需權限',
+                            "settingsButton": '開啟系統設定',
+                            "settingsTip": 'HarmonyOS的系統授權彈窗只會彈出一次：若之前選擇了拒絕，請點下方按鈕開啟系統設定，在「設定 → 隱私與安全」中手動允許後重試。',
                         },
                         "confirm": {
                             "confirmCloseTab": {
@@ -1096,6 +1100,8 @@ export const useI18nStore = defineStore('i18n',  {
                                 'Read and write the Desktop directory',
                             ],
                             "confirmButton": 'Grant Required Permissions',
+                            "settingsButton": 'Open System Settings',
+                            "settingsTip": 'The HarmonyOS authorization dialog pops up only once. If you chose Deny before, click the button below to open System Settings and allow them manually under "Settings -> Privacy & Security", then try again.',
                         },
                         "confirm": {
                             "confirmCloseTab": {

@@ -71,6 +71,10 @@ const api = {
     'permissionsPreload': {
         getPermissions: (callback) => ipcRenderer.invoke('get-rw-permission'),
         getOS: () => ipcRenderer.invoke('get-os'),
+        // 查「本机至少发起过一次权限请求」的闩：没闩时查权限必弹系统面板，渲染端据此挡住启动自检
+        getPermsFirstRequested: () => ipcRenderer.invoke('get-harmony-perms-first-requested'),
+        // 拒授权后系统面板不会再次弹出，只能引导用户去系统设置手动放行
+        openAppInfoEntry: () => ipcRenderer.invoke('open-harmony-app-info-entry'),
     },
     'windowManPreload': {
         getWindowWhAndPos: () => ipcRenderer.invoke('get-window-wh-and-pos'),

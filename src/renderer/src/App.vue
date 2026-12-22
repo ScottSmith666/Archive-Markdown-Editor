@@ -74,11 +74,12 @@ onMounted(async () => {
     // dispatch
     await settingsManStore.initUserSettingsAction();  // 启动App时即加载user settings相关store变量
     await tabManStore.initOpenAppTab();  // 启动App时即加载标签页组件和相关store变量
-    await nextTick();  // 等界面完全渲染完成后，再做HarmonyOS判定与必需权限弹窗
+    await nextTick();  // 等界面完全渲染完成后，再做HarmonyOS判定
     await harmonyOSPermsStore.setIsHarmonyOS();  // 检测是否是HarmonyOS
-    // 启动即检测4项必需权限是否都已授予：全部已授予则 isPermitted 直接为 true，权限说明窗不再出现。
-    // 故意不 await：系统权限面板可能长时间挂着，不能阻塞下面关窗确认监听的注册
-    harmonyOSPermsStore.checkHarmonyPerms();
+    // 启动时绝不发起权限申请：移植层的 request* 对“从未请求过”的权限一调就必弹系统面板，会盖在启动屏上。
+    // 这里只读 sqlite 闩，被闩放行的静默复查才走 request*。
+    // 故意不 await：接口可能长时间挂着，不能阻塞下面关窗确认监听的注册
+    harmonyOSPermsStore.initHarmonyPerms();
     await ameLifecycleManStore.getAppVersion();  // 获得版本号
     // 取「文件打开字符集」的候选清单与数据库里固化的那一项（菜单栏「编辑」与另存为都用它）
     await fileManStore.initFileEncodingAction();
@@ -200,6 +201,10 @@ const onWindowDrop = (event) => {
 const getHarmonyPerms = async () => {
     // 拿全4个必需权限后 isPermitted 为 true，弹窗随即自动收起
     await harmonyOSPermsStore.getHarmonyPerms();
+};
+const openHarmonyAppInfoEntry = async () => {
+    // 系统授权弹窗只会弹出一次，误拒之后系统面板不会再来，只能替用户跳到系统设置手动放行
+    await window.permissionsPreload.openAppInfoEntry();
 };
 const getAllMdzFolderPaths = () => {
     let mdzPaths = [];
@@ -1138,6 +1143,10 @@ const vFocus = {
                     <div class="harmony-perms-warning" style="margin-left: calc(5px * var(--ui-font-scale));">
                         {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.warning }}
                     </div>
+                    <div style="height: calc(6px * var(--ui-font-scale));"></div>
+                    <div class="harmony-perms-warning" style="margin-left: calc(5px * var(--ui-font-scale));">
+                        {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.settingsTip }}
+                    </div>
                 </div>
 
                 <div style="height: calc(15px * var(--ui-font-scale));"></div>
@@ -1151,7 +1160,14 @@ const vFocus = {
 
             <div style="height: calc(20px * var(--ui-font-scale));"></div>
 
-            <div style="display: flex; width: 100%;">
+            <div style="display: flex; width: 100%; flex-direction: row; justify-content: flex-end; flex-wrap: wrap; row-gap: calc(10px * var(--ui-font-scale));">
+                <!--左边那颗只是借 .confirm-dialog-cancel-button 的描边样式（同 theme-editor.css 的「管理」），
+                    不是“取消”语义：本弹窗仍然只能靠拿到权限关闭-->
+                <div class="confirm-dialog-cancel-button fonts harmony-perms-button"
+                     @click="openHarmonyAppInfoEntry()">
+                    {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.settingsButton }}
+                </div>
+                <div style="width: calc(10px * var(--ui-font-scale));"></div>
                 <div class="confirm-dialog-confirm-button fonts harmony-perms-button" @click="getHarmonyPerms()">
                     {{ i18nStore.langPackage[settingsManStore.lang].dialog.harmonyPerms.confirmButton }}
                 </div>
@@ -1206,9 +1222,10 @@ const vFocus = {
     word-break: break-word;
 }
 
-/* 「获取必需权限」按钮占满整个内容宽度 */
+/* 两颗按钮均分内容宽度；窗口变窄时靠按钮行上的 flex-wrap 换行，
+   最小宽度仍由全局 .confirm-dialog-*-button 兜着，不会把文字挤爆 */
 .harmony-perms-button {
-    width: 100%;
+    flex: 1 1 auto;
 }
 
 /* 继承 .wrapper-info 的蓝色配色与边框，只把断词方式收回，避免长英文单词被硬拆。

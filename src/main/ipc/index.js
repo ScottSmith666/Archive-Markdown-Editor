@@ -40,8 +40,8 @@ export const ipc = (Sqlite3, dbPath) => {
     // sqlite ipc
     sqliteIpc(Sqlite3, dbPath);
 
-    // get harmony os permissions
-    harmonyPermissionIpc();
+    // get harmony os permissions（要读写 sqlite 里的「已发起过请求」闩，传 sqliteMan）
+    harmonyPermissionIpc(sqliteMan);
 
     // get themes
     themesIpc();
